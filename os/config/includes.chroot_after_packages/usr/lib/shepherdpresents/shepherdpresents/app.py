@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 
 from . import model, render
 from .model import Context, Service, ServiceItem, Song, SYSTEM_DATA, USER_DATA, VIDEO_EXT, IMAGE_EXT
-from .output import OutputWindow, SlideView, VideoBackground
+from .output import ConfidenceWindow, OutputWindow, SlideView, VideoBackground, auto_screens, place_on_screen
 
 APP = "ShepherdPresents"
 THUMB = QSize(256, 144)
@@ -245,7 +245,7 @@ class SettingsDialog(QDialog):
     def __init__(self, ctx, parent=None):
         super().__init__(parent)
         self.ctx = ctx; s = ctx.settings
-        self.setWindowTitle("Settings"); self.resize(560, 560)
+        self.setWindowTitle("Settings"); self.resize(620, 640)
         self.church = QLineEdit(s["church_name"]); self.lic = QLineEdit(s["ccli_license"])
         self.lic.setPlaceholderText("Your church's CCLI Copyright License number")
         self.show_ccli = QCheckBox("Show the song's CCLI information on song slides"); self.show_ccli.setChecked(bool(s["show_ccli"]))
@@ -262,9 +262,14 @@ class SettingsDialog(QDialog):
             self.tr.addItem(f"{code} — {name}", code)
         self.tr.setCurrentIndex(max(0, self.tr.findData(s["translation"])))
         self.screen = QComboBox(); self.screen.addItem("Automatic (second screen)", -1)
+        self.conf = QComboBox(); self.conf.addItem("Automatic (third screen)", -1)
         for i, scr in enumerate(QGuiApplication.screens()):
-            g = scr.geometry(); self.screen.addItem(f"Screen {i + 1}: {scr.name()} ({g.width()}×{g.height()})", i)
+            g = scr.geometry(); name = f"Screen {i + 1}: {scr.name()} ({g.width()}×{g.height()})" + ("  — this computer" if i == 0 else "")
+            self.screen.addItem(name, i); self.conf.addItem(name, i)
         self.screen.setCurrentIndex(max(0, self.screen.findData(int(s["output_screen"]))))
+        self.conf.setCurrentIndex(max(0, self.conf.findData(int(s.get("confidence_screen", -1)))))
+        self.use_conf = QCheckBox("Use a confidence monitor (lyrics, next slide, clock and messages for the stage)")
+        self.use_conf.setChecked(bool(s.get("use_confidence", True)))
         f = QFormLayout(self)
         f.addRow(QLabel("<b>Church</b>")); f.addRow("Church name", self.church)
         f.addRow("Logo", row(self.logo, button("Choose…", self._pick), button("Remove", lambda: self.logo.setText("")), stretch_first=True))
@@ -272,7 +277,8 @@ class SettingsDialog(QDialog):
         f.addRow(QLabel("<b>Words on screen</b>")); f.addRow("Font", self.font); f.addRow("Size", self.size); f.addRow("", self.bold)
         f.addRow("Color", self.color); f.addRow("", self.shadow); f.addRow("Lyrics per slide, up to", self.lines)
         f.addRow("Default Bible", self.tr)
-        f.addRow(QLabel("<b>Output</b>")); f.addRow("Show slides on", self.screen)
+        f.addRow(QLabel("<b>Screens</b>")); f.addRow("Audience (projector or TV)", self.screen)
+        f.addRow("", self.use_conf); f.addRow("Confidence monitor", self.conf)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self._save); bb.rejected.connect(self.reject); f.addRow(bb)
 
@@ -286,7 +292,8 @@ class SettingsDialog(QDialog):
                  show_ccli=self.show_ccli.isChecked(), logo=self.logo.text(), font_family=self.font.currentFont().family(),
                  max_font_px=self.size.value(), font_weight=700 if self.bold.isChecked() else 500,
                  text_color=["auto", "#ffffff", "#000000"][self.color.currentIndex()], text_shadow=self.shadow.isChecked(),
-                 lines_per_slide=self.lines.value(), translation=self.tr.currentData(), output_screen=self.screen.currentData())
+                 lines_per_slide=self.lines.value(), translation=self.tr.currentData(), output_screen=self.screen.currentData(),
+                 confidence_screen=self.conf.currentData(), use_confidence=self.use_conf.isChecked())
         s.save(); self.accept()
 
 
@@ -333,6 +340,7 @@ class Main(QMainWindow):
         self.resize(1600, 960)
         self.video = VideoBackground(self)
         self.output = OutputWindow(self.ctx, self.video)
+        self.confidence = ConfidenceWindow(self.ctx)
         self.service = Service()
         self.live = {"item": None, "slides": [], "index": -1}
         self.state = "normal"
@@ -355,8 +363,8 @@ class Main(QMainWindow):
         act("Open…", "document-open", self.open_service, "Ctrl+O")
         act("Save", "document-save", self.save_service, "Ctrl+S")
         tb.addSeparator()
-        self.a_output = act("Show on screen", "video-display", self.toggle_output, "Ctrl+Return", True,
-                            "Open the audience screen on the projector or TV")
+        self.a_output = act("Show on screens", "video-display", self.toggle_output, "Ctrl+Return", True,
+                            "Open the audience screen and the confidence monitor")
         tb.addSeparator()
         self.a_black = act("Black", "media-playback-stop", lambda c: self.set_state("black", c), "B", True, "Black screen (B)")
         self.a_clear = act("Clear words", "edit-clear", lambda c: self.set_state("clear", c), "C", True, "Hide the words, keep the background (C)")
@@ -440,7 +448,15 @@ class Main(QMainWindow):
         right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(10, 10, 10, 10)
         rl.addLayout(row(lt, self.live_label)); rl.addWidget(self.live_view)
         rl.addLayout(row(button("◀ Previous", self.prev_slide), button("Next ▶", self.next_slide, True), self.loop_label))
-        rl.addSpacing(12); rl.addLayout(row(nt, self.next_label)); rl.addWidget(self.next_view); rl.addStretch(1)
+        rl.addSpacing(12); rl.addLayout(row(nt, self.next_label)); rl.addWidget(self.next_view)
+        st = QLabel("STAGE"); st.setObjectName("nextTag")
+        self.stage_msg = QLineEdit(); self.stage_msg.setPlaceholderText("Message for the stage, e.g. “One more chorus”")
+        self.stage_msg.returnPressed.connect(self.send_stage)
+        self.stage_state = QLabel(""); self.stage_state.setObjectName("hint")
+        rl.addSpacing(12); rl.addLayout(row(st, self.stage_state))
+        rl.addLayout(row(self.stage_msg, button("Send", self.send_stage), button("Clear", self.clear_stage), stretch_first=True))
+        rl.addLayout(row(button("Restart service timer", self.confidence.reset_timer)))
+        rl.addStretch(1)
 
         split = QSplitter(Qt.Orientation.Horizontal)
         for w in (self.lib, svc, center, right):
@@ -714,6 +730,7 @@ class Main(QMainWindow):
         nxt = self._peek_next()
         self.next_view.show_slide(nxt, "normal", animate=False)
         self.next_label.setText(nxt.get("label", "") if nxt else "End of service")
+        self.confidence.set_slides(slide, nxt, self.state)
 
     def _peek_next(self):
         if self.live["item"] is None: return None
@@ -757,20 +774,34 @@ class Main(QMainWindow):
         self.state = state if on else "normal"
         self._present()
 
+    def send_stage(self):
+        self.confidence.set_message(self.stage_msg.text())
+        self.stage_state.setText("Showing on the confidence monitor" if self.stage_msg.text().strip() else "")
+
+    def clear_stage(self):
+        self.stage_msg.clear(); self.send_stage()
+
     def toggle_output(self, on):
-        if on:
-            self.output.go()
-            n = len(QGuiApplication.screens())
-            self.statusBar().showMessage(
-                f"Showing on screen {self.output.screen_index() + 1}." if n > 1 else
-                "Only one screen is connected, so the audience view opened in a window. Connect a projector or TV to use it full screen.", 8000)
-            self.activateWindow()
+        if not on:
+            self.output.hide(); self.confidence.hide(); return
+        n = len(QGuiApplication.screens())
+        a, c = auto_screens(self.ctx.settings)
+        notes = []
+        if place_on_screen(self.output, a, (960, 540)):
+            notes.append(f"Audience on screen {a + 1}")
         else:
-            self.output.hide()
+            notes.append("Audience in a window (connect a projector or TV for full screen)")
+        if self.ctx.settings.get("use_confidence", True):
+            if place_on_screen(self.confidence, c, (960, 540)):
+                notes.append(f"confidence monitor on screen {c + 1}")
+            else:
+                notes.append("confidence monitor in a window (connect a third screen for full screen)")
+        self.statusBar().showMessage(f"{n} screen{'s' if n != 1 else ''} connected. " + "; ".join(notes) + ".", 10000)
+        self.activateWindow(); self.raise_()
 
     def eventFilter(self, obj, e):
         from PyQt6.QtCore import QEvent
-        if e.type() == QEvent.Type.KeyPress and QApplication.activeWindow() in (self, self.output) and not e.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+        if e.type() == QEvent.Type.KeyPress and QApplication.activeWindow() in (self, self.output, self.confidence) and not e.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
             if e.key() in NAV_KEYS and not self._typing():
                 self.keyPressEvent(e); return True
         return False
@@ -857,7 +888,7 @@ class Main(QMainWindow):
         self.logo_img = QImage(p) if p and os.path.exists(p) else None
 
     def closeEvent(self, e):
-        self.output.close(); self.video.stop()
+        self.output.close(); self.confidence.close(); self.video.stop()
         self._changed()
         super().closeEvent(e)
 

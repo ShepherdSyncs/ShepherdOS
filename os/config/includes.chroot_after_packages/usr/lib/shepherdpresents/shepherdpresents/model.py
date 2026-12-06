@@ -27,7 +27,9 @@ DEFAULT_SETTINGS = {
     "church_name": "",
     "ccli_license": "",
     "show_ccli": True,
-    "output_screen": -1,          # -1 = automatically pick the second screen
+    "output_screen": -1,          # audience screen; -1 = automatically the second screen
+    "confidence_screen": -1,      # stage screen; -1 = automatically the third screen
+    "use_confidence": True,
     "font_family": "Inter",
     "font_weight": 600,
     "max_font_px": 84,

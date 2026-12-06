@@ -127,6 +127,158 @@ class SlideView(QWidget):
         p.end()
 
 
+def place_on_screen(win, idx, fallback_size):
+    """Full screen on screen idx; if that screen doesn't exist, open as a normal window (for rehearsing)."""
+    screens = QGuiApplication.screens()
+    win.hide()
+    if 0 <= idx < len(screens) and idx != 0:
+        scr = screens[idx]
+        win.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+        win.setScreen(scr)
+        win.setGeometry(scr.geometry())
+        win.showFullScreen()
+        return True
+    win.setWindowFlags(Qt.WindowType.Window)
+    win.resize(*fallback_size)
+    win.show()
+    return False
+
+
+def auto_screens(settings):
+    """Returns (audience_screen, confidence_screen). Screen 1 is the operator's computer."""
+    n = len(QGuiApplication.screens())
+    a = int(settings.get("output_screen", -1))
+    c = int(settings.get("confidence_screen", -1))
+    if not 0 <= a < n:
+        a = 1 if n > 1 else -1
+    if not 0 <= c < n:
+        c = next((i for i in range(1, n) if i != a), -1)
+    return a, c
+
+
+class ConfidenceWindow(QWidget):
+    """The stage screen: what's showing now, what's next, the time, and messages from the booth."""
+
+    def __init__(self, ctx):
+        super().__init__(None)
+        self.ctx = ctx
+        self.setWindowTitle("ShepherdPresents confidence monitor")
+        self.setCursor(Qt.CursorShape.BlankCursor)
+        self.current = None
+        self.next = None
+        self.audience_state = "normal"
+        self.message = ""
+        self.started = None
+        self._flash = False
+        from PyQt6.QtCore import QTimer
+        self.tick = QTimer(self); self.tick.timeout.connect(self._on_tick); self.tick.start(500)
+
+    def _on_tick(self):
+        self._flash = not self._flash
+        if self.isVisible():
+            self.update()
+
+    def set_slides(self, current, nxt, audience_state):
+        import time
+        if current is not None and self.started is None:
+            self.started = time.time()
+        self.current, self.next, self.audience_state = current, nxt, audience_state
+        self.update()
+
+    def set_message(self, text):
+        self.message = text.strip()
+        self.update()
+
+    def reset_timer(self):
+        self.started = None
+        self.update()
+
+    @staticmethod
+    def slide_text(s):
+        if not s:
+            return ""
+        if s.get("kind") == "announcement":
+            return "\n".join(x for x in (s.get("title", ""), s.get("text", "")) if x)
+        if s.get("kind") == "media":
+            return "▶ " + s.get("label", "Media")
+        if s.get("kind") == "blank":
+            return "(background only)"
+        return s.get("text", "")
+
+    def paintEvent(self, _):
+        import time
+        from PyQt6.QtGui import QFont, QFontMetricsF
+        from PyQt6.QtCore import QRectF
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        W, H = self.width(), self.height()
+        p.fillRect(self.rect(), QColor("black"))
+        u = H / 1080.0                     # scale everything to the screen height
+        fam = self.ctx.settings.get("font_family", "Inter")
+        def font(px, bold=False):
+            f = QFont(fam); f.setPixelSize(max(8, int(px * u))); f.setBold(bold); return f
+        pad = 48 * u
+
+        # top bar: label · elapsed · clock
+        p.setFont(font(54, True)); p.setPen(QColor("#f2c46d"))
+        label = (self.current or {}).get("label", "") or "Waiting for the first slide"
+        p.drawText(QRectF(pad, pad * 0.6, W * 0.6, 80 * u), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), label)
+        now = time.strftime("%-I:%M %p")
+        p.setFont(font(64, True)); p.setPen(QColor("white"))
+        p.drawText(QRectF(W * 0.55, pad * 0.6, W * 0.45 - pad, 80 * u), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), now)
+        if self.started:
+            el = int(time.time() - self.started)
+            p.setFont(font(40)); p.setPen(QColor("#9aa6bd"))
+            p.drawText(QRectF(W * 0.55, pad * 0.6 + 80 * u, W * 0.45 - pad, 50 * u),
+                       int(Qt.AlignmentFlag.AlignRight), f"Service {el // 3600}:{el % 3600 // 60:02d}:{el % 60:02d}")
+        state_note = {"black": "AUDIENCE SCREEN IS BLACK", "clear": "WORDS HIDDEN ON AUDIENCE SCREEN", "logo": "LOGO ON AUDIENCE SCREEN"}.get(self.audience_state)
+        if state_note:
+            p.setFont(font(36, True)); p.setPen(QColor("#ff6b5e"))
+            p.drawText(QRectF(pad, pad * 0.6 + 80 * u, W * 0.55, 50 * u), int(Qt.AlignmentFlag.AlignLeft), state_note)
+
+        msg_h = 150 * u if self.message else 0
+        top = pad + 150 * u
+        bottom = H - pad - msg_h
+        avail = bottom - top
+        cur_box = QRectF(pad, top, W - 2 * pad, avail * 0.64)
+        nxt_box = QRectF(pad, top + avail * 0.68, W - 2 * pad, avail * 0.32)
+
+        # current slide, as large as it fits
+        text = self.slide_text(self.current)
+        size = 110
+        flags = int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        while size > 28:
+            f = font(size, True)
+            if QFontMetricsF(f).boundingRect(cur_box, flags, text).height() <= cur_box.height():
+                break
+            size -= 4
+        p.setFont(font(size, True)); p.setPen(QColor("white"))
+        p.drawText(cur_box, flags, text)
+
+        # divider + next slide
+        p.fillRect(QRectF(pad, top + avail * 0.655, W - 2 * pad, 3 * u), QColor("#3a4560"))
+        nlabel = ("Next: " + self.next.get("label", "")) if self.next else "End of service"
+        p.setFont(font(40, True)); p.setPen(QColor("#9aa6bd"))
+        p.drawText(QRectF(pad, nxt_box.top(), W - 2 * pad, 56 * u), int(Qt.AlignmentFlag.AlignLeft), nlabel)
+        nb = QRectF(pad, nxt_box.top() + 60 * u, W - 2 * pad, nxt_box.height() - 60 * u)
+        ntext = self.slide_text(self.next)
+        size = 64
+        while size > 22:
+            if QFontMetricsF(font(size)).boundingRect(nb, int(Qt.TextFlag.TextWordWrap), ntext).height() <= nb.height():
+                break
+            size -= 3
+        p.setFont(font(size)); p.setPen(QColor("#c9d3e6"))
+        p.drawText(nb, int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), ntext)
+
+        # message from the booth
+        if self.message:
+            r = QRectF(0, H - msg_h, W, msg_h)
+            p.fillRect(r, QColor("#b3261e") if self._flash else QColor("#8c1d17"))
+            p.setFont(font(72, True)); p.setPen(QColor("white"))
+            p.drawText(r, int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), self.message)
+        p.end()
+
+
 class OutputWindow(SlideView):
     """Full-screen audience output on the projector or TV."""
 
@@ -136,25 +288,6 @@ class OutputWindow(SlideView):
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.setCursor(Qt.CursorShape.BlankCursor)
 
-    def screen_index(self):
-        screens = QGuiApplication.screens()
-        want = int(self.ctx.settings.get("output_screen", -1))
-        if 0 <= want < len(screens):
-            return want
-        return 1 if len(screens) > 1 else 0
-
     def go(self):
-        screens = QGuiApplication.screens()
-        idx = self.screen_index()
-        scr = screens[idx]
-        self.hide()
-        self.setScreen(scr)
-        self.setGeometry(scr.geometry())
-        if len(screens) > 1:
-            self.showFullScreen()
-        else:
-            # one screen: show as a window so the operator can still work (useful for rehearsing)
-            self.setWindowFlags(Qt.WindowType.Window)
-            self.resize(960, 540)
-            self.show()
-        self.raise_()
+        a, _ = auto_screens(self.ctx.settings)
+        return place_on_screen(self, a, (960, 540))
