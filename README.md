@@ -11,7 +11,7 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 | | |
 |---|---|
 | Version | 0.2 "Genesis" (early preview) |
-| File | ShepherdOS-0.2.iso (2.0 GB) |
+| File | ShepherdOS-0.2.iso (2.1 GB) |
 | SHA-256 | [ShepherdOS-0.2.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.2/ShepherdOS-0.2.iso.sha256) |
 | Needs | 64-bit PC, 4 GB memory, 20 GB disk |
 
