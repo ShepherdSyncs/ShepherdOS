@@ -90,6 +90,9 @@ p{margin:0}
 .presents ul{list-style:none;margin:0;padding:0;display:grid;gap:26px}
 .presents li h3{color:#fff;margin-bottom:6px}
 .presents li p{color:#bcd4c6;max-width:48ch}
+.sp-shot{margin:64px 0 0}
+.sp-shot img{border-radius:12px;box-shadow:0 30px 80px -30px rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.08);width:100%;height:auto}
+.sp-shot figcaption{margin-top:14px;color:#bcd4c6;font-size:.95rem;max-width:60ch}
 .presents .fine{margin-top:26px;font-size:.9rem;color:#93b3a1;max-width:46ch}
 
 /* ---------- download ---------- */
@@ -218,17 +221,27 @@ footer .right{margin-left:auto}
   <section class="presents" id="presents">
     <div class="wrap grid">
       <div>
-        <span class="status">Coming in the next release</span>
+        <span class="status">New in ShepherdOS 0.3</span>
         <h2>ShepherdPresents, for Sunday morning.</h2>
-        <p class="lede">Worship presentation software made for ShepherdOS. Put lyrics, scripture and announcements on the screen from the same computer that runs the church office.</p>
-        <p class="fine">ShepherdPresents is our own software. Displaying copyrighted songs still needs your church's CCLI or similar license, and ShepherdPresents is built to make that easy.</p>
+        <p class="lede">Worship presentation software made for ShepherdOS. Put lyrics, scripture and announcements on the screen from the same computer that runs the church office. It comes with classic hymns, original backgrounds and moving loops ready to use.</p>
+        <p class="fine">ShepherdPresents is ShepherdSyncs' own software. Displaying copyrighted songs still needs your church's CCLI or similar license, and ShepherdPresents is built to make that easy.</p>
       </div>
       <ul>
-        <li><h3>Song lyrics with CCLI</h3><p>A song library arranged by verse, chorus and bridge, with each song's CCLI number shown on the slide for you.</p></li>
+        <li><h3>Song lyrics with CCLI</h3><p>A song library arranged by verse, chorus and bridge. Each song's CCLI number and your license number appear on the slide, imports from SongSelect lyrics files work, and a usage report is ready when CCLI asks.</p></li>
         <li><h3>Bible verses in seconds</h3><p>Type a reference and it's on screen. KJV, WEB and YLT are included and free to display.</p></li>
-        <li><h3>Two screens, two views</h3><p>The operator sees what's next. The projector shows only what the congregation should see.</p></li>
-        <li><h3>Media and announcements</h3><p>Motion backgrounds, video loops and announcement slides that run before and after the service.</p></li>
+        <li><h3>Three screens at once</h3><p>Your computer runs the service, the projector shows only what the congregation should see, and a confidence monitor on the stage shows the words, what's coming next, the time and messages from the booth.</p></li>
+        <li><h3>Media and announcements</h3><p>Still and moving backgrounds, your own videos, and announcement slides that loop on their own before and after the service.</p></li>
       </ul>
+    </div>
+    <div class="wrap">
+      <figure class="sp-shot">
+        <img src="img/shepherdpresents.jpg" width="1600" height="960" loading="lazy" alt="ShepherdPresents: the service plan and song library on the left, the slides of Amazing Grace in the middle, and the live and next slides on the right.">
+        <figcaption>On your computer: the whole service, the slide on screen, the one coming next, and a box for sending messages to the stage.</figcaption>
+      </figure>
+      <figure class="sp-shot">
+        <img src="img/confidence-monitor.jpg" width="1280" height="720" loading="lazy" alt="The confidence monitor: the current lyrics in large white type, the next verse below, the time and service timer at the top, and a red bar reading One more chorus.">
+        <figcaption>On the stage: the confidence monitor, so worship leaders and speakers can follow along without turning around.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -237,15 +250,15 @@ footer .right{margin-left:auto}
       <div class="dl-panel">
         <div>
           <h2>Download ShepherdOS</h2>
-          <p class="ver">Version 0.2 “Genesis”, an early preview release.</p>
+          <p class="ver">Version 0.3 “Exodus”, an early preview release with ShepherdPresents.</p>
           <div class="specs">
-            <span><b>File</b> ShepherdOS-0.2.iso (2.1 GB)</span>
+            <span><b>File</b> ShepherdOS-0.3.iso (2.1 GB)</span>
             <span><b>Needs</b> 64-bit PC, 4 GB memory, 20 GB disk</span>
           </div>
-          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.2/ShepherdOS-0.2.iso.sha256">SHA-256 checksum</a>.</p>
+          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.3/ShepherdOS-0.3.iso.sha256">SHA-256 checksum</a>.</p>
         </div>
         <div class="dl-side">
-          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.2/ShepherdOS-0.2.iso">Download the ISO</a>
+          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.3/ShepherdOS-0.3.iso">Download the ISO</a>
           <p class="fine">Free. No account needed.</p>
         </div>
       </div>
