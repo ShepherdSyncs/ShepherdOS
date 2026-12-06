@@ -1,0 +1,68 @@
+name: Build ShepherdOS ISO
+
+# Builds the ISO on GitHub's servers and attaches it to a GitHub Release.
+# Push a tag like v0.2, or run it by hand from the Actions tab.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number, for example 0.2'
+        required: true
+        default: '0.2'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out version
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then V="${{ github.event.inputs.version }}"; else V="${GITHUB_REF_NAME#v}"; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / /mnt
+
+      - name: Install live-build (Debian's current release)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools xorriso isolinux syslinux-common dosfstools mtools debian-archive-keyring apt-utils curl
+          cd /tmp
+          for p in live-build debootstrap; do
+            f=$(curl -s "http://deb.debian.org/debian/pool/main/${p:0:1}/$p/" | grep -o "${p}_[^\"]*_all.deb" | sort -uV | tail -1)
+            curl -fsSLO "http://deb.debian.org/debian/pool/main/${p:0:1}/$p/$f"
+          done
+          sudo apt-get install -y -qq ./live-build_*.deb ./debootstrap_*.deb
+
+      - name: Build ISO
+        run: |
+          sudo mkdir -p /mnt/build
+          sudo cp -r os /mnt/build/
+          cd /mnt/build/os
+          sudo ./build.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /mnt/build/os
+          ISO="ShepherdOS-$VERSION.iso"
+          sudo mv ShepherdOS.iso "$ISO"
+          sha256sum "$ISO" | sudo tee "$ISO.sha256"
+          SIZE=$(stat -c %s "$ISO"); echo "ISO size: $SIZE bytes"
+          if [ "$SIZE" -ge 2147483648 ]; then echo "::error::ISO is over GitHub's 2 GiB release-file limit"; exit 1; fi
+          if ! gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "ShepherdOS $VERSION" \
+              --notes "ShepherdOS $VERSION: Mac-style desktop, ShepherdSyncs built in, Firefox, LibreOffice, VLC, App Store and installer. Built on Debian 13. Needs a 64-bit PC with 4 GB memory and 20 GB disk. Install steps: https://shepherdos.shepherdsyncs.com"
+          fi
+          gh release upload "v$VERSION" "$ISO" "$ISO.sha256" -R "$GITHUB_REPOSITORY" --clobber
