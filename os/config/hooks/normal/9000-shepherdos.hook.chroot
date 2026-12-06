@@ -4,10 +4,10 @@ echo "I: Applying ShepherdOS branding"
 # --- OS identity (diverted so updates don't revert it) ---
 dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
 cat > /usr/lib/os-release <<'OS'
-PRETTY_NAME="ShepherdOS 0.2 (Genesis)"
+PRETTY_NAME="ShepherdOS 0.3 (Exodus)"
 NAME="ShepherdOS"
-VERSION_ID="0.2"
-VERSION="0.2 (Genesis)"
+VERSION_ID="0.3"
+VERSION="0.3 (Exodus)"
 VERSION_CODENAME=trixie
 ID=shepherdos
 ID_LIKE=debian
@@ -18,9 +18,9 @@ LOGO=shepherdos-logo
 OS
 ln -sf ../usr/lib/os-release /etc/os-release
 for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null; done
-printf 'ShepherdOS 0.2 "Genesis" \\n \\l\n\n' > /etc/issue
-echo 'ShepherdOS 0.2' > /etc/issue.net
-printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.2\nDISTRIB_CODENAME=genesis\nDISTRIB_DESCRIPTION="ShepherdOS 0.2 (Genesis)"\n' > /etc/lsb-release
+printf 'ShepherdOS 0.3 "Exodus" \\n \\l\n\n' > /etc/issue
+echo 'ShepherdOS 0.3' > /etc/issue.net
+printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.3\nDISTRIB_CODENAME=exodus\nDISTRIB_DESCRIPTION="ShepherdOS 0.3 (Exodus)"\n' > /etc/lsb-release
 
 # --- Themes: pick what the packages actually ship ---
 GTK=Adwaita; for t in Orchis-Light Orchis; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
@@ -48,8 +48,8 @@ if [ -d /etc/calamares/branding/debian ]; then
   B=/etc/calamares/branding/shepherdos/branding.desc
   sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
   sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
-  sed -i -E 's/^( *version:).*/\1             0.2/; s/^( *shortVersion:).*/\1        0.2/' $B
-  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.2 (Genesis)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.2/' $B
+  sed -i -E 's/^( *version:).*/\1             0.3/; s/^( *shortVersion:).*/\1        0.3/' $B
+  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.3 (Exodus)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.3/' $B
   sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
   sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
   sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B

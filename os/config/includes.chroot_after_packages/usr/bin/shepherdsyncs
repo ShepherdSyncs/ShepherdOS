@@ -172,7 +172,7 @@ def main():
     app.setWindowIcon(QIcon.fromTheme(ICON))
     profile = QWebEngineProfile("shepherdsyncs", app)   # named = saved logins between sessions
     profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
-    profile.setHttpUserAgent(profile.httpUserAgent() + " ShepherdOS/0.2 ShepherdSyncsDesktop/1.0")
+    profile.setHttpUserAgent(profile.httpUserAgent() + " ShepherdOS/0.3 ShepherdSyncsDesktop/1.0")
     s = profile.settings()
     s.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
     s.setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True)

@@ -1,0 +1,4 @@
+#!/bin/sh
+# ShepherdPresents: worship presentation for ShepherdOS
+export PYTHONPATH=/usr/lib/shepherdpresents${PYTHONPATH:+:$PYTHONPATH}
+exec python3 -m shepherdpresents "$@"

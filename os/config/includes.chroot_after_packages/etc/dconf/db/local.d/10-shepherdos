@@ -6,4 +6,4 @@ zoom-percent=140
 hide-mode='window-dodge'
 position='bottom'
 alignment='center'
-dock-items=['thunar.dockitem','shepherdsyncs.dockitem','firefox-esr.dockitem','libreoffice-writer.dockitem','libreoffice-calc.dockitem','libreoffice-impress.dockitem','vlc.dockitem','org.gnome.Software.dockitem','xfce4-terminal.dockitem','xfce-settings-manager.dockitem']
+dock-items=['thunar.dockitem','shepherdsyncs.dockitem','shepherdpresents.dockitem','firefox-esr.dockitem','libreoffice-writer.dockitem','libreoffice-calc.dockitem','libreoffice-impress.dockitem','vlc.dockitem','org.gnome.Software.dockitem','xfce4-terminal.dockitem','xfce-settings-manager.dockitem']

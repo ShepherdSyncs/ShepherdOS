@@ -7,4 +7,4 @@ launcher-show-description=false
 position-categories-alternate=true
 menu-width=520
 menu-height=560
-favorites=shepherdsyncs.desktop,firefox-esr.desktop,thunar.desktop,libreoffice-writer.desktop,libreoffice-impress.desktop,org.gnome.Software.desktop,xfce4-terminal.desktop,xfce-settings-manager.desktop
+favorites=shepherdsyncs.desktop,shepherdpresents.desktop,firefox-esr.desktop,thunar.desktop,libreoffice-writer.desktop,libreoffice-impress.desktop,org.gnome.Software.desktop,xfce4-terminal.desktop,xfce-settings-manager.desktop

@@ -1,0 +1,17 @@
+{
+ "id": "pd-doxology",
+ "title": "Doxology",
+ "author": "Thomas Ken",
+ "year": "1674",
+ "copyright": "Public Domain",
+ "ccli": "",
+ "sections": [
+  {
+   "label": "Doxology",
+   "text": "Praise God, from whom all blessings flow;\nPraise Him, all creatures here below;\nPraise Him above, ye heavenly host;\nPraise Father, Son, and Holy Ghost. Amen."
+  }
+ ],
+ "order": [
+  "Doxology"
+ ]
+}

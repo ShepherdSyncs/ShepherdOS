@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdPresents
+GenericName=Worship Presentation
+Comment=Put song lyrics, scripture and announcements on the projector
+Exec=shepherdpresents
+Icon=shepherdpresents
+Terminal=false
+Categories=Office;Presentation;AudioVideo;
+Keywords=worship;lyrics;songs;bible;scripture;projector;slides;ccli;church;
+StartupWMClass=ShepherdPresents

@@ -1,0 +1,27 @@
+{
+ "id": "pd-joy-to-the-world",
+ "title": "Joy to the World",
+ "author": "Isaac Watts",
+ "year": "1719",
+ "copyright": "Public Domain",
+ "ccli": "",
+ "sections": [
+  {
+   "label": "Verse 1",
+   "text": "Joy to the world! The Lord is come;\nLet earth receive her King;\nLet every heart prepare Him room,\nAnd heaven and nature sing,\nAnd heaven and nature sing,\nAnd heaven, and heaven, and nature sing."
+  },
+  {
+   "label": "Verse 2",
+   "text": "Joy to the earth! The Savior reigns;\nLet men their songs employ;\nWhile fields and floods, rocks, hills, and plains\nRepeat the sounding joy,\nRepeat the sounding joy,\nRepeat, repeat, the sounding joy."
+  },
+  {
+   "label": "Verse 3",
+   "text": "He rules the world with truth and grace,\nAnd makes the nations prove\nThe glories of His righteousness,\nAnd wonders of His love,\nAnd wonders of His love,\nAnd wonders, wonders, of His love."
+  }
+ ],
+ "order": [
+  "Verse 1",
+  "Verse 2",
+  "Verse 3"
+ ]
+}

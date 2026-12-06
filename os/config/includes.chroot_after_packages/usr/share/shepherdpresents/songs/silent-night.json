@@ -1,0 +1,27 @@
+{
+ "id": "pd-silent-night",
+ "title": "Silent Night",
+ "author": "Joseph Mohr, tr. John F. Young",
+ "year": "1859",
+ "copyright": "Public Domain",
+ "ccli": "",
+ "sections": [
+  {
+   "label": "Verse 1",
+   "text": "Silent night, holy night,\nAll is calm, all is bright\nRound yon virgin mother and Child.\nHoly Infant so tender and mild,\nSleep in heavenly peace,\nSleep in heavenly peace."
+  },
+  {
+   "label": "Verse 2",
+   "text": "Silent night, holy night,\nShepherds quake at the sight;\nGlories stream from heaven afar,\nHeavenly hosts sing Alleluia!\nChrist, the Savior, is born!\nChrist, the Savior, is born!"
+  },
+  {
+   "label": "Verse 3",
+   "text": "Silent night, holy night,\nSon of God, love's pure light;\nRadiant beams from Thy holy face,\nWith the dawn of redeeming grace,\nJesus, Lord, at Thy birth,\nJesus, Lord, at Thy birth."
+  }
+ ],
+ "order": [
+  "Verse 1",
+  "Verse 2",
+  "Verse 3"
+ ]
+}

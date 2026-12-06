@@ -1,0 +1,873 @@
+"""ShepherdPresents — worship presentation for ShepherdOS."""
+import datetime as dt
+import os
+import shutil
+import sys
+
+from PyQt6.QtCore import QSize, Qt, QTimer, QRectF
+from PyQt6.QtGui import QAction, QColor, QFont, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap
+from PyQt6.QtWidgets import (
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFileDialog,
+    QFontComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter,
+    QStatusBar, QTableWidget, QTableWidgetItem, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget,
+)
+
+from . import model, render
+from .model import Context, Service, ServiceItem, Song, SYSTEM_DATA, USER_DATA, VIDEO_EXT, IMAGE_EXT
+from .output import OutputWindow, SlideView, VideoBackground
+
+APP = "ShepherdPresents"
+THUMB = QSize(256, 144)
+
+STYLE = """
+QMainWindow, QDialog { background: #f4f5f8; }
+QToolBar { background: #ffffff; border: 0; border-bottom: 1px solid #dfe3ea; spacing: 6px; padding: 6px 10px; }
+QToolBar QToolButton { padding: 6px 12px; border-radius: 8px; font-weight: 500; }
+QToolBar QToolButton:hover { background: #eef1f6; }
+QToolBar QToolButton:checked { background: #1c3358; color: white; }
+QToolButton#danger:checked { background: #b3261e; color: white; }
+QLabel#panelTitle { font-weight: 700; font-size: 13px; color: #1a2333; padding: 2px 2px 6px 2px; }
+QLabel#hint { color: #6b7488; }
+QListWidget, QPlainTextEdit, QLineEdit, QTableWidget {
+  background: white; border: 1px solid #dfe3ea; border-radius: 8px; padding: 4px; }
+QListWidget::item { padding: 6px; border-radius: 6px; }
+QListWidget::item:selected { background: #dce6f5; color: #0e1b33; }
+QListWidget#slides::item { padding: 4px; margin: 4px; border: 2px solid transparent; border-radius: 8px; }
+QListWidget#slides::item:selected { background: transparent; border: 2px solid #2b4f86; }
+QPushButton { background: white; border: 1px solid #cfd5df; border-radius: 8px; padding: 6px 12px; }
+QPushButton:hover { background: #f0f3f8; }
+QPushButton#primary { background: #1c3358; color: white; border-color: #1c3358; font-weight: 600; }
+QPushButton#primary:hover { background: #2b4f86; }
+QTabWidget::pane { border: 0; }
+QTabBar::tab { padding: 7px 14px; border: 0; color: #56627a; font-weight: 500; }
+QTabBar::tab:selected { color: #0e1b33; border-bottom: 2px solid #c9952e; }
+QFrame#card { background: white; border: 1px solid #dfe3ea; border-radius: 12px; }
+QLabel#liveTag { background: #b3261e; color: white; border-radius: 4px; padding: 1px 8px; font-weight: 700; }
+QLabel#nextTag { background: #56627a; color: white; border-radius: 4px; padding: 1px 8px; font-weight: 700; }
+"""
+
+
+NAV_KEYS = (Qt.Key.Key_Space, Qt.Key.Key_Right, Qt.Key.Key_Left, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp, Qt.Key.Key_Escape)
+
+
+def thumb(ctx, slide, size=THUMB):
+    img = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.black)
+    p = QPainter(img)
+    render.render(p, QRectF(0, 0, size.width(), size.height()), slide, ctx.settings, "normal")
+    p.end()
+    return QPixmap.fromImage(img)
+
+
+def media_thumb(path, size=QSize(160, 90)):
+    img = render.load_image(path)
+    pm = QPixmap(size); pm.fill(QColor("#1c3358"))
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    render.draw_cover(p, img, QRectF(0, 0, size.width(), size.height()))
+    if path.lower().endswith(VIDEO_EXT):
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(0, 0, 0, 140))
+        p.drawRoundedRect(QRectF(6, size.height() - 24, 46, 18), 4, 4)
+        p.setPen(QColor("white")); f = QFont(); f.setPixelSize(11); f.setBold(True); p.setFont(f)
+        p.drawText(QRectF(6, size.height() - 24, 46, 18), int(Qt.AlignmentFlag.AlignCenter), "▶ Video")
+    p.end()
+    return pm
+
+
+def panel(title, *widgets, hint=None):
+    w = QWidget(); lay = QVBoxLayout(w); lay.setContentsMargins(10, 10, 10, 10); lay.setSpacing(8)
+    t = QLabel(title); t.setObjectName("panelTitle"); lay.addWidget(t)
+    if hint:
+        h = QLabel(hint); h.setObjectName("hint"); h.setWordWrap(True); lay.addWidget(h)
+    for x in widgets:
+        if isinstance(x, QWidget):
+            lay.addWidget(x)
+        else:
+            lay.addLayout(x)
+    return w
+
+
+def row(*widgets, stretch_first=False):
+    h = QHBoxLayout(); h.setSpacing(6)
+    for i, w in enumerate(widgets):
+        h.addWidget(w, 1 if (stretch_first and i == 0) else 0)
+    if not stretch_first:
+        h.addStretch(1)
+    return h
+
+
+def button(text, slot, primary=False, tip=None):
+    b = QPushButton(text)
+    if primary:
+        b.setObjectName("primary")
+    if tip:
+        b.setToolTip(tip)
+    b.clicked.connect(slot)
+    return b
+
+
+# ------------------------------------------------------------------ dialogs
+class SongEditor(QDialog):
+    def __init__(self, ctx, song, parent=None):
+        super().__init__(parent)
+        self.ctx, self.song = ctx, song
+        self.setWindowTitle("Edit song" if song.sections else "New song")
+        self.resize(900, 680)
+        f = QFormLayout()
+        self.title = QLineEdit(song.title); self.author = QLineEdit(song.author)
+        self.copyright = QLineEdit(song.copyright); self.ccli = QLineEdit(song.ccli)
+        self.ccli.setPlaceholderText("From SongSelect or the song's sheet music, e.g. 22025")
+        self.copyright.setPlaceholderText("e.g. 2004 Example Music Publishing, or Public Domain")
+        f.addRow("Title", self.title); f.addRow("Written by", self.author)
+        f.addRow("Copyright", self.copyright); f.addRow("CCLI Song #", self.ccli)
+        self.lyrics = QPlainTextEdit(song.lyrics_text() or "[Verse 1]\n\n\n[Chorus]\n")
+        self.lyrics.setFont(QFont("DejaVu Sans Mono", 11))
+        self.order = QLineEdit(", ".join(song.order))
+        self.order.setPlaceholderText("Verse 1, Chorus, Verse 2, Chorus")
+        self.preview = QListWidget(); self.preview.setViewMode(QListWidget.ViewMode.IconMode)
+        self.preview.setIconSize(QSize(208, 117)); self.preview.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.preview.setSpacing(4); self.preview.setMinimumWidth(250)
+        self.lyrics.textChanged.connect(self._refresh); self.order.textChanged.connect(self._refresh)
+        left = QVBoxLayout(); left.addLayout(f)
+        lab = QLabel("Lyrics. Start each part with a heading in brackets, like [Verse 1] or [Chorus]."); lab.setObjectName("hint")
+        left.addWidget(lab); left.addWidget(self.lyrics, 1)
+        left.addWidget(QLabel("Order (leave blank to use the order above)")); left.addWidget(self.order)
+        body = QHBoxLayout(); body.addLayout(left, 3)
+        pv = QVBoxLayout(); pv.addWidget(QLabel("Slides")); pv.addWidget(self.preview); body.addLayout(pv, 2)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._save); bb.rejected.connect(self.reject)
+        lay = QVBoxLayout(self); lay.addLayout(body, 1); lay.addWidget(bb)
+        self._refresh()
+
+    def _apply(self, s):
+        s.title = self.title.text().strip() or "Untitled song"
+        s.author = self.author.text().strip(); s.copyright = self.copyright.text().strip()
+        s.ccli = "".join(ch for ch in self.ccli.text() if ch.isdigit())
+        s.set_lyrics_text(self.lyrics.toPlainText())
+        wanted = [x.strip() for x in self.order.text().split(",") if x.strip()]
+        labels = [x["label"] for x in s.sections]
+        if wanted:
+            s.order = [x for x in wanted if x in labels] or labels
+
+    def _refresh(self):
+        tmp = Song(self.song.to_dict()); self._apply(tmp)
+        self.preview.clear()
+        for sl in tmp.slides(self.ctx.settings):
+            it = QListWidgetItem(QIcon(thumb(self.ctx, sl, QSize(208, 117))), sl["label"]); self.preview.addItem(it)
+
+    def _save(self):
+        self._apply(self.song)
+        if not self.song.sections:
+            QMessageBox.warning(self, APP, "Add some lyrics before saving."); return
+        if self.song.copyright.lower() not in ("", "public domain") and not self.song.ccli:
+            r = QMessageBox.question(self, APP, "This song has a copyright but no CCLI Song #. Displaying it in "
+                                     "church usually needs a CCLI license number on screen. Save anyway?")
+            if r != QMessageBox.StandardButton.Yes:
+                return
+        self.song.save(); self.accept()
+
+
+class AnnouncementsEditor(QDialog):
+    def __init__(self, ctx, item, parent=None):
+        super().__init__(parent)
+        self.ctx, self.item = ctx, item
+        self.setWindowTitle("Announcements"); self.resize(880, 560)
+        self.slides = [dict(s) for s in item.data.get("slides", [])] or [{"title": "", "body": "", "image": ""}]
+        self.name = QLineEdit(item.data.get("name", "Announcements"))
+        self.list = QListWidget(); self.list.currentRowChanged.connect(self._load)
+        self.t = QLineEdit(); self.b = QPlainTextEdit(); self.img = QLineEdit(); self.img.setReadOnly(True)
+        self.t.setPlaceholderText("Youth group, Wednesday 7 PM")
+        self.b.setPlaceholderText("Details people need: where, when, who to contact.")
+        for w in (self.t, self.img):
+            w.textChanged.connect(self._store)
+        self.b.textChanged.connect(self._store)
+        self.preview = SlideView(ctx, None, fade_ms=0); self.preview.setMinimumSize(384, 216)
+        form = QFormLayout(); form.addRow("Title", self.t); form.addRow("Details", self.b)
+        form.addRow("Picture", row(self.img, button("Choose…", self._pick), button("Remove", lambda: self.img.setText("")), stretch_first=True))
+        left = QVBoxLayout(); left.addWidget(QLabel("Slides")); left.addWidget(self.list, 1)
+        left.addLayout(row(button("Add slide", self._add), button("Delete slide", self._del)))
+        right = QVBoxLayout(); right.addLayout(form); right.addWidget(self.preview, 1)
+        body = QHBoxLayout(); body.addLayout(left, 1); body.addLayout(right, 2)
+        self.secs = QSpinBox(); self.secs.setRange(3, 120); self.secs.setValue(int(item.data.get("seconds", ctx.settings.get("announcement_seconds", 8))))
+        self.secs.setSuffix(" seconds per slide")
+        top = QFormLayout(); top.addRow("Name", self.name); top.addRow("When live, advance every", self.secs)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._save); bb.rejected.connect(self.reject)
+        lay = QVBoxLayout(self); lay.addLayout(top); lay.addLayout(body, 1); lay.addWidget(bb)
+        self._fill(); self.list.setCurrentRow(0)
+
+    def _fill(self):
+        cur = max(0, self.list.currentRow())
+        self.list.blockSignals(True); self.list.clear()
+        for i, s in enumerate(self.slides):
+            self.list.addItem(s.get("title") or f"Slide {i + 1}")
+        self.list.blockSignals(False); self.list.setCurrentRow(min(cur, len(self.slides) - 1))
+
+    def _load(self, i):
+        if i < 0: return
+        s = self.slides[i]
+        for w, k in ((self.t, "title"), (self.img, "image")):
+            w.blockSignals(True); w.setText(s.get(k, "")); w.blockSignals(False)
+        self.b.blockSignals(True); self.b.setPlainText(s.get("body", "")); self.b.blockSignals(False)
+        self._show()
+
+    def _store(self):
+        i = self.list.currentRow()
+        if i < 0: return
+        self.slides[i] = {"title": self.t.text(), "body": self.b.toPlainText(), "image": self.img.text()}
+        self.list.item(i).setText(self.t.text() or f"Slide {i + 1}")
+        self._show()
+
+    def _show(self):
+        i = self.list.currentRow(); s = self.slides[i]
+        self.preview.show_slide({"kind": "announcement", "title": s["title"], "text": s["body"], "image": s.get("image", ""),
+                                 "background": self.item.data.get("background")}, animate=False)
+
+    def _pick(self):
+        p, _ = QFileDialog.getOpenFileName(self, "Choose a picture", os.path.expanduser("~/Pictures"), "Images (*.png *.jpg *.jpeg *.webp)")
+        if p: self.img.setText(p)
+
+    def _add(self):
+        self.slides.append({"title": "", "body": "", "image": ""}); self._fill(); self.list.setCurrentRow(len(self.slides) - 1); self.t.setFocus()
+
+    def _del(self):
+        if len(self.slides) > 1:
+            self.slides.pop(self.list.currentRow()); self._fill(); self._load(self.list.currentRow())
+
+    def _save(self):
+        self.item.data.update(name=self.name.text() or "Announcements", seconds=self.secs.value(),
+                              slides=[s for s in self.slides if s["title"] or s["body"] or s.get("image")])
+        self.accept()
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, ctx, parent=None):
+        super().__init__(parent)
+        self.ctx = ctx; s = ctx.settings
+        self.setWindowTitle("Settings"); self.resize(560, 560)
+        self.church = QLineEdit(s["church_name"]); self.lic = QLineEdit(s["ccli_license"])
+        self.lic.setPlaceholderText("Your church's CCLI Copyright License number")
+        self.show_ccli = QCheckBox("Show the song's CCLI information on song slides"); self.show_ccli.setChecked(bool(s["show_ccli"]))
+        self.logo = QLineEdit(s.get("logo", "")); self.logo.setReadOnly(True)
+        self.font = QFontComboBox(); self.font.setCurrentFont(QFont(s["font_family"]))
+        self.size = QSpinBox(); self.size.setRange(40, 160); self.size.setValue(int(s["max_font_px"])); self.size.setSuffix(" px (largest)")
+        self.bold = QCheckBox("Bold lyrics"); self.bold.setChecked(int(s["font_weight"]) >= 600)
+        self.color = QComboBox(); self.color.addItems(["Automatic (light or dark to suit the background)", "White", "Black"])
+        self.color.setCurrentIndex({"auto": 0, "#ffffff": 1, "#000000": 2}.get(s["text_color"], 0))
+        self.shadow = QCheckBox("Soft shadow behind words"); self.shadow.setChecked(bool(s["text_shadow"]))
+        self.lines = QSpinBox(); self.lines.setRange(1, 12); self.lines.setValue(int(s["lines_per_slide"])); self.lines.setSuffix(" lines")
+        self.tr = QComboBox()
+        for code, name in ctx.bible.translations:
+            self.tr.addItem(f"{code} — {name}", code)
+        self.tr.setCurrentIndex(max(0, self.tr.findData(s["translation"])))
+        self.screen = QComboBox(); self.screen.addItem("Automatic (second screen)", -1)
+        for i, scr in enumerate(QGuiApplication.screens()):
+            g = scr.geometry(); self.screen.addItem(f"Screen {i + 1}: {scr.name()} ({g.width()}×{g.height()})", i)
+        self.screen.setCurrentIndex(max(0, self.screen.findData(int(s["output_screen"]))))
+        f = QFormLayout(self)
+        f.addRow(QLabel("<b>Church</b>")); f.addRow("Church name", self.church)
+        f.addRow("Logo", row(self.logo, button("Choose…", self._pick), button("Remove", lambda: self.logo.setText("")), stretch_first=True))
+        f.addRow(QLabel("<b>Copyright</b>")); f.addRow("CCLI License #", self.lic); f.addRow("", self.show_ccli)
+        f.addRow(QLabel("<b>Words on screen</b>")); f.addRow("Font", self.font); f.addRow("Size", self.size); f.addRow("", self.bold)
+        f.addRow("Color", self.color); f.addRow("", self.shadow); f.addRow("Lyrics per slide, up to", self.lines)
+        f.addRow("Default Bible", self.tr)
+        f.addRow(QLabel("<b>Output</b>")); f.addRow("Show slides on", self.screen)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._save); bb.rejected.connect(self.reject); f.addRow(bb)
+
+    def _pick(self):
+        p, _ = QFileDialog.getOpenFileName(self, "Choose your church logo", os.path.expanduser("~/Pictures"), "Images (*.png *.jpg *.jpeg *.svg *.webp)")
+        if p: self.logo.setText(p)
+
+    def _save(self):
+        s = self.ctx.settings
+        s.update(church_name=self.church.text().strip(), ccli_license="".join(c for c in self.lic.text() if c.isdigit()),
+                 show_ccli=self.show_ccli.isChecked(), logo=self.logo.text(), font_family=self.font.currentFont().family(),
+                 max_font_px=self.size.value(), font_weight=700 if self.bold.isChecked() else 500,
+                 text_color=["auto", "#ffffff", "#000000"][self.color.currentIndex()], text_shadow=self.shadow.isChecked(),
+                 lines_per_slide=self.lines.value(), translation=self.tr.currentData(), output_screen=self.screen.currentData())
+        s.save(); self.accept()
+
+
+class CCLIReport(QDialog):
+    def __init__(self, ctx, parent=None):
+        super().__init__(parent)
+        self.ctx = ctx
+        self.setWindowTitle("CCLI song report"); self.resize(640, 520)
+        self.since = QDateEdit(dt.date.today() - dt.timedelta(days=180)); self.since.setCalendarPopup(True)
+        self.since.dateChanged.connect(self._fill)
+        self.table = QTableWidget(0, 3); self.table.setHorizontalHeaderLabels(["Song", "CCLI Song #", "Times used"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().hide(); self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        hint = QLabel("ShepherdPresents counts each song once per day it's shown. Copy these totals into your "
+                      "CCLI reporting when CCLI asks for them. Public-domain songs aren't listed.")
+        hint.setWordWrap(True); hint.setObjectName("hint")
+        lay = QVBoxLayout(self); lay.addWidget(hint); lay.addLayout(row(QLabel("Songs used since"), self.since))
+        lay.addWidget(self.table, 1)
+        lay.addLayout(row(button("Save as spreadsheet (CSV)…", self._export), button("Close", self.accept)))
+        self._fill()
+
+    def _fill(self):
+        rows = self.ctx.usage.summary(self.since.date().toString("yyyy-MM-dd"))
+        self.table.setRowCount(len(rows))
+        for i, (t, n, c) in enumerate(rows):
+            for j, v in enumerate((t, n, str(c))):
+                self.table.setItem(i, j, QTableWidgetItem(v))
+        self.rows = rows
+
+    def _export(self):
+        p, _ = QFileDialog.getSaveFileName(self, "Save report", os.path.expanduser(f"~/Documents/CCLI report {dt.date.today()}.csv"), "CSV (*.csv)")
+        if p:
+            import csv
+            with open(p, "w", newline="") as f:
+                w = csv.writer(f); w.writerow(["Song", "CCLI Song #", "Times used"]); w.writerows(self.rows)
+
+
+# ------------------------------------------------------------------ main window
+class Main(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.ctx = Context()
+        self.setWindowTitle(APP); self.setWindowIcon(QIcon.fromTheme("shepherdpresents"))
+        self.resize(1600, 960)
+        self.video = VideoBackground(self)
+        self.output = OutputWindow(self.ctx, self.video)
+        self.service = Service()
+        self.live = {"item": None, "slides": [], "index": -1}
+        self.state = "normal"
+        self.loop_timer = QTimer(self); self.loop_timer.timeout.connect(self._loop_next)
+        self._build_ui()
+        self._load_logo()
+        self._open_last()
+        self.statusBar().showMessage("Ready. Click a slide to put it on screen. Space or → for next, ← for previous.")
+
+    # ---------- layout
+    def _build_ui(self):
+        tb = QToolBar(); tb.setMovable(False); tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        tb.setIconSize(QSize(18, 18)); self.addToolBar(tb)
+        def act(text, icon, slot, keys=None, checkable=False, tip=None):
+            a = QAction(QIcon.fromTheme(icon), text, self); a.triggered.connect(slot); a.setCheckable(checkable)
+            if keys: a.setShortcut(QKeySequence(keys))
+            if tip: a.setToolTip(tip)
+            tb.addAction(a); return a
+        act("New service", "document-new", self.new_service, "Ctrl+N")
+        act("Open…", "document-open", self.open_service, "Ctrl+O")
+        act("Save", "document-save", self.save_service, "Ctrl+S")
+        tb.addSeparator()
+        self.a_output = act("Show on screen", "video-display", self.toggle_output, "Ctrl+Return", True,
+                            "Open the audience screen on the projector or TV")
+        tb.addSeparator()
+        self.a_black = act("Black", "media-playback-stop", lambda c: self.set_state("black", c), "B", True, "Black screen (B)")
+        self.a_clear = act("Clear words", "edit-clear", lambda c: self.set_state("clear", c), "C", True, "Hide the words, keep the background (C)")
+        self.a_logo = act("Logo", "emblem-favorite", lambda c: self.set_state("logo", c), "L", True, "Show your church logo (L)")
+        tb.widgetForAction(self.a_black).setObjectName("danger")
+        spacer = QWidget(); spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred); tb.addWidget(spacer)
+        act("CCLI report", "x-office-spreadsheet", self.ccli_report)
+        act("Settings", "preferences-system", self.open_settings, "Ctrl+,")
+
+        # library (left)
+        self.lib = QTabWidget()
+        # songs
+        self.song_search = QLineEdit(); self.song_search.setPlaceholderText("Search titles, lyrics or CCLI #")
+        self.song_search.textChanged.connect(self._fill_songs)
+        self.song_list = QListWidget(); self.song_list.itemDoubleClicked.connect(lambda *_: self.add_song())
+        songs_tab = panel("Songs", self.song_search, self.song_list,
+                          row(button("Add to service", self.add_song, True), button("New", self.new_song),
+                              button("Edit", self.edit_song), button("Import…", self.import_song,
+                              tip="Import a lyrics .txt file, including SongSelect downloads"), button("Delete", self.delete_song)))
+        self.lib.addTab(songs_tab, "Songs")
+        # bible
+        self.tr_box = QComboBox()
+        for code, name in self.ctx.bible.translations:
+            self.tr_box.addItem(code, code); self.tr_box.setItemData(self.tr_box.count() - 1, name, Qt.ItemDataRole.ToolTipRole)
+        self.tr_box.setCurrentIndex(max(0, self.tr_box.findData(self.ctx.settings["translation"])))
+        self.ref = QLineEdit(); self.ref.setPlaceholderText("John 3:16-18, Psalm 23, Rom 8:28")
+        self.ref.returnPressed.connect(self._bible_preview); self.ref.textChanged.connect(lambda: QTimer.singleShot(250, self._bible_preview))
+        self.tr_box.currentIndexChanged.connect(self._bible_preview)
+        self.per = QSpinBox(); self.per.setRange(1, 6); self.per.setValue(int(self.ctx.settings["verses_per_slide"])); self.per.setSuffix(" verse(s) per slide")
+        self.per.valueChanged.connect(self._bible_preview)
+        self.bible_msg = QLabel(""); self.bible_msg.setObjectName("hint"); self.bible_msg.setWordWrap(True)
+        self.bible_list = QListWidget(); self.bible_list.setWordWrap(True)
+        bible_tab = panel("Bible", row(self.ref, self.tr_box, stretch_first=True), self.per, self.bible_msg, self.bible_list,
+                          row(button("Add to service", self.add_scripture, True), button("Show now", self.show_scripture_now)),
+                          hint="KJV, WEB and YLT are public domain, so they're free to display.")
+        self.lib.addTab(bible_tab, "Bible")
+        # media
+        self.media_list = QListWidget(); self.media_list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.media_list.setIconSize(QSize(160, 90)); self.media_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.media_list.setSpacing(6); self.media_list.setWordWrap(True)
+        self.media_list.itemDoubleClicked.connect(lambda *_: self.media_background())
+        media_tab = panel("Backgrounds and media", self.media_list,
+                          row(button("Use behind selected item", self.media_background, True),
+                              button("Add to service", self.media_add)),
+                          row(button("Make default background", self.media_default), button("Add your own…", self.media_import)),
+                          hint="Videos marked ▶ loop quietly behind the words. Add a video to the service on its own to play it with sound.")
+        self.lib.addTab(media_tab, "Media")
+
+        # service (middle-left)
+        self.svc_name = QLineEdit(); self.svc_name.textEdited.connect(self._rename_service)
+        self.svc_list = QListWidget(); self.svc_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.svc_list.model().rowsMoved.connect(self._service_reordered)
+        self.svc_list.currentRowChanged.connect(self._select_item)
+        self.svc_list.itemDoubleClicked.connect(self._edit_item)
+        svc = panel("Service plan", self.svc_name, self.svc_list,
+                    row(button("+ Announcements", self.add_announcements), button("+ Blank", self.add_blank)),
+                    row(button("Edit", lambda: self._edit_item(None)), button("Remove", self.remove_item),
+                        button("↑", lambda: self.move_item(-1)), button("↓", lambda: self.move_item(1))))
+
+        # slides (center)
+        self.slide_title = QLabel(""); self.slide_title.setObjectName("panelTitle")
+        self.slide_grid = QListWidget(); self.slide_grid.setObjectName("slides")
+        self.slide_grid.setViewMode(QListWidget.ViewMode.IconMode); self.slide_grid.setIconSize(THUMB)
+        self.slide_grid.setResizeMode(QListWidget.ResizeMode.Adjust); self.slide_grid.setMovement(QListWidget.Movement.Static)
+        self.slide_grid.setSpacing(6); self.slide_grid.setUniformItemSizes(True)
+        self.slide_grid.itemClicked.connect(lambda it: self.go_live(self.svc_list.currentRow(), self.slide_grid.row(it)))
+        center = QWidget(); cl = QVBoxLayout(center); cl.setContentsMargins(10, 10, 10, 10)
+        cl.addWidget(self.slide_title); cl.addWidget(self.slide_grid, 1)
+        hint = QLabel("Click a slide to show it. Space or → next, ← previous, B black, C clear, L logo.")
+        hint.setObjectName("hint"); cl.addWidget(hint)
+
+        # monitors (right)
+        self.live_view = SlideView(self.ctx, self.video, fade_ms=200); self.live_view.setMinimumSize(400, 225)
+        self.next_view = SlideView(self.ctx, None, fade_ms=0); self.next_view.setMinimumSize(280, 158)
+        for v in (self.live_view, self.next_view):
+            v.keep_ratio = True; v.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.live_label = QLabel("Nothing on screen yet"); self.live_label.setObjectName("hint")
+        self.next_label = QLabel(""); self.next_label.setObjectName("hint")
+        self.loop_label = QLabel(""); self.loop_label.setObjectName("hint")
+        lt = QLabel("LIVE"); lt.setObjectName("liveTag"); nt = QLabel("NEXT"); nt.setObjectName("nextTag")
+        right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(10, 10, 10, 10)
+        rl.addLayout(row(lt, self.live_label)); rl.addWidget(self.live_view)
+        rl.addLayout(row(button("◀ Previous", self.prev_slide), button("Next ▶", self.next_slide, True), self.loop_label))
+        rl.addSpacing(12); rl.addLayout(row(nt, self.next_label)); rl.addWidget(self.next_view); rl.addStretch(1)
+
+        split = QSplitter(Qt.Orientation.Horizontal)
+        for w in (self.lib, svc, center, right):
+            split.addWidget(w)
+        split.setSizes([360, 300, 560, 480])
+        split.setChildrenCollapsible(False)
+        self.setCentralWidget(split)
+        self.setStatusBar(QStatusBar())
+        self._fill_songs(); self._fill_media()
+
+    # ---------- library: songs
+    def _fill_songs(self):
+        cur = self.current_song()
+        self.song_list.clear()
+        for s in self.ctx.songs.sorted(self.song_search.text()):
+            sub = "Public domain" if s.copyright == "Public Domain" else (f"CCLI # {s.ccli}" if s.ccli else s.author)
+            it = QListWidgetItem(f"{s.title}\n{sub}"); it.setData(Qt.ItemDataRole.UserRole, s.id)
+            self.song_list.addItem(it)
+            if cur and cur.id == s.id:
+                self.song_list.setCurrentItem(it)
+
+    def current_song(self):
+        it = self.song_list.currentItem() if hasattr(self, "song_list") else None
+        return self.ctx.songs.songs.get(it.data(Qt.ItemDataRole.UserRole)) if it else None
+
+    def add_song(self):
+        s = self.current_song()
+        if s: self._add_item(ServiceItem("song", song_id=s.id))
+
+    def new_song(self):
+        s = Song({"title": ""})
+        if SongEditor(self.ctx, s, self).exec():
+            self.ctx.songs.reload(); self._fill_songs(); self._refresh_service()
+
+    def edit_song(self, song=None):
+        s = song or self.current_song()
+        if not s: return
+        copy = Song(s.to_dict(), s.path)
+        if SongEditor(self.ctx, copy, self).exec():
+            self.ctx.songs.reload(); self._fill_songs(); self._refresh_service()
+
+    def import_song(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Import songs", os.path.expanduser("~/Downloads"), "Lyrics (*.txt)")
+        n = 0
+        for p in paths:
+            try:
+                with open(p, encoding="utf-8-sig", errors="replace") as f:
+                    s = model.parse_song_text(f.read(), os.path.splitext(os.path.basename(p))[0])
+                s.save(); n += 1
+            except OSError as e:
+                QMessageBox.warning(self, APP, f"Couldn't read {os.path.basename(p)}: {e}")
+        if n:
+            self.ctx.songs.reload(); self._fill_songs()
+            self.statusBar().showMessage(f"Imported {n} song{'s' if n > 1 else ''}. Check each one's CCLI Song # before using it.", 8000)
+
+    def delete_song(self):
+        s = self.current_song()
+        if not s: return
+        if s.builtin:
+            QMessageBox.information(self, APP, "This song comes with ShepherdPresents and can't be deleted."); return
+        if QMessageBox.question(self, APP, f"Delete “{s.title}” from your song library?") == QMessageBox.StandardButton.Yes:
+            self.ctx.songs.delete(s); self._fill_songs()
+
+    # ---------- library: bible
+    def _bible_preview(self):
+        self.bible_list.clear()
+        ref = self.ref.text().strip()
+        if not ref:
+            self.bible_msg.setText(""); return
+        try:
+            slides, display = self.ctx.bible.slides(ref, self.tr_box.currentData(), self.per.value())
+        except ValueError as e:
+            self.bible_msg.setText(str(e)); return
+        self.bible_msg.setText(f"{display} — {len(slides)} slide{'s' if len(slides) != 1 else ''}")
+        for s in slides[:60]:
+            self.bible_list.addItem(f"{s['label']}\n{s['text']}")
+
+    def _scripture_item(self):
+        ref = self.ref.text().strip()
+        try:
+            _, display = self.ctx.bible.slides(ref, self.tr_box.currentData(), self.per.value())
+        except ValueError as e:
+            self.bible_msg.setText(str(e)); return None
+        return ServiceItem("scripture", ref=ref, display=display, tr=self.tr_box.currentData(), per=self.per.value())
+
+    def add_scripture(self):
+        it = self._scripture_item()
+        if it: self._add_item(it)
+
+    def show_scripture_now(self):
+        it = self._scripture_item()
+        if it:
+            self._add_item(it)
+            self.go_live(len(self.service.items) - 1, 0)
+
+    # ---------- library: media
+    def _fill_media(self):
+        self.media_list.clear()
+        files = (model.list_media(os.path.join(SYSTEM_DATA, "backgrounds")) + model.list_media(os.path.join(SYSTEM_DATA, "loops"))
+                 + model.list_media(os.path.join(USER_DATA, "media")))
+        files = [f for f in files if not (f.lower().endswith(".jpg") and os.path.exists(os.path.splitext(f)[0] + ".mp4"))]
+        for f in files:
+            it = QListWidgetItem(QIcon(media_thumb(f)), os.path.splitext(os.path.basename(f))[0])
+            it.setData(Qt.ItemDataRole.UserRole, f); it.setToolTip(f)
+            self.media_list.addItem(it)
+
+    def _media_path(self):
+        it = self.media_list.currentItem()
+        return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+    def media_background(self):
+        p = self._media_path(); i = self.svc_list.currentRow()
+        if not p: return
+        if i < 0:
+            self.statusBar().showMessage("Choose an item in the service plan first, or use Make default background.", 6000); return
+        self.service.items[i].data["background"] = p
+        self._changed(); self._select_item(i)
+        if self.live["item"] == i:
+            self.go_live(i, max(0, self.live["index"]))
+
+    def media_add(self):
+        p = self._media_path()
+        if p: self._add_item(ServiceItem("media", path=p))
+
+    def media_default(self):
+        p = self._media_path()
+        if p:
+            self.ctx.settings["default_background"] = p; self.ctx.settings.save()
+            self._refresh_service(); self.statusBar().showMessage("Default background changed.", 4000)
+
+    def media_import(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Add pictures or videos", os.path.expanduser("~"),
+                                                "Pictures and videos (" + " ".join("*" + e for e in IMAGE_EXT + VIDEO_EXT) + ")")
+        for p in paths:
+            shutil.copy2(p, os.path.join(USER_DATA, "media", os.path.basename(p)))
+        if paths: self._fill_media()
+
+    # ---------- service plan
+    def _add_item(self, item):
+        i = self.svc_list.currentRow()
+        pos = i + 1 if i >= 0 else len(self.service.items)
+        self.service.items.insert(pos, item)
+        if self.live["item"] is not None and self.live["item"] >= pos:
+            self.live["item"] += 1
+        self._changed(); self.svc_list.setCurrentRow(pos)
+
+    def add_announcements(self):
+        item = ServiceItem("announcements", name="Announcements", slides=[], seconds=self.ctx.settings["announcement_seconds"],
+                           background=os.path.join(SYSTEM_DATA, "loops", "Soft Light.mp4"))
+        if AnnouncementsEditor(self.ctx, item, self).exec():
+            self._add_item(item)
+
+    def add_blank(self):
+        self._add_item(ServiceItem("blank", name="Background only"))
+
+    def _edit_item(self, _):
+        i = self.svc_list.currentRow()
+        if i < 0: return
+        it = self.service.items[i]
+        if it.kind == "song":
+            s = self.ctx.songs.songs.get(it.data.get("song_id"))
+            if s: self.edit_song(s)
+        elif it.kind == "announcements":
+            if AnnouncementsEditor(self.ctx, it, self).exec():
+                self._changed(); self._select_item(i)
+        elif it.kind == "scripture":
+            self.lib.setCurrentIndex(1); self.ref.setText(it.data["ref"])
+            self.tr_box.setCurrentIndex(max(0, self.tr_box.findData(it.data.get("tr"))))
+
+    def remove_item(self):
+        i = self.svc_list.currentRow()
+        if i < 0: return
+        self.service.items.pop(i)
+        if self.live["item"] == i:
+            self.live["item"] = None
+        elif self.live["item"] is not None and self.live["item"] > i:
+            self.live["item"] -= 1
+        self._changed(); self.svc_list.setCurrentRow(min(i, len(self.service.items) - 1))
+
+    def move_item(self, d):
+        i = self.svc_list.currentRow(); j = i + d
+        if i < 0 or not 0 <= j < len(self.service.items): return
+        items = self.service.items; items[i], items[j] = items[j], items[i]
+        if self.live["item"] in (i, j):
+            self.live["item"] = j if self.live["item"] == i else i
+        self._changed(); self.svc_list.setCurrentRow(j)
+
+    def _service_reordered(self, *_):
+        ids = [self.svc_list.item(r).data(Qt.ItemDataRole.UserRole) for r in range(self.svc_list.count())]
+        live_obj = self.service.items[self.live["item"]] if self.live["item"] is not None else None
+        self.service.items = [self.service.items[k] for k in ids]
+        if live_obj is not None:
+            self.live["item"] = self.service.items.index(live_obj)
+        self._changed(rebuild=True)
+
+    def _refresh_service(self):
+        cur = self.svc_list.currentRow()
+        self.svc_list.blockSignals(True); self.svc_list.clear()
+        for k, it in enumerate(self.service.items):
+            mark = "●  " if k == self.live["item"] else ""
+            li = QListWidgetItem(f"{mark}{it.title(self.ctx)}\n{it.subtitle()}"); li.setData(Qt.ItemDataRole.UserRole, k)
+            if k == self.live["item"]:
+                li.setForeground(QColor("#b3261e"))
+            self.svc_list.addItem(li)
+        self.svc_list.blockSignals(False)
+        self.svc_name.setText(self.service.name)
+        if 0 <= cur < self.svc_list.count():
+            self.svc_list.setCurrentRow(cur)
+        self._select_item(self.svc_list.currentRow())
+
+    def _changed(self, rebuild=True):
+        self._refresh_service()
+        try:
+            self.service.save(os.path.join(USER_DATA, "last.spservice")) if not self.service.path else self.service.save()
+        except OSError:
+            pass
+
+    def _rename_service(self, t):
+        self.service.name = t
+
+    def _select_item(self, i):
+        self.slide_grid.clear()
+        if i < 0 or i >= len(self.service.items):
+            self.slide_title.setText(""); return
+        item = self.service.items[i]
+        self.slide_title.setText(item.title(self.ctx))
+        for k, sl in enumerate(item.slides(self.ctx)):
+            li = QListWidgetItem(QIcon(thumb(self.ctx, sl)), sl.get("label", ""))
+            self.slide_grid.addItem(li)
+            if self.live["item"] == i and k == self.live["index"]:
+                li.setSelected(True)
+
+    # ---------- going live
+    def go_live(self, item_idx, slide_idx):
+        if item_idx is None or item_idx < 0 or item_idx >= len(self.service.items):
+            return
+        item = self.service.items[item_idx]
+        slides = item.slides(self.ctx)
+        if not slides: return
+        slide_idx = max(0, min(slide_idx, len(slides) - 1))
+        prev_item = self.live["item"]
+        self.live = {"item": item_idx, "slides": slides, "index": slide_idx}
+        for a in (self.a_black, self.a_clear, self.a_logo):
+            a.setChecked(False)
+        self.state = "normal"
+        self._present()
+        if item.kind == "song":
+            self.ctx.usage.record(self.ctx.songs.songs.get(item.data.get("song_id")))
+        if item.kind == "announcements" and len(slides) > 1:
+            self.loop_timer.start(int(item.data.get("seconds", 8)) * 1000)
+            self.loop_label.setText(f"Looping every {item.data.get('seconds', 8)} s")
+        else:
+            self.loop_timer.stop(); self.loop_label.setText("")
+        if prev_item != item_idx:
+            self._refresh_service()
+        if self.svc_list.currentRow() == item_idx:
+            self.slide_grid.setCurrentRow(slide_idx)
+
+    def _present(self):
+        slide = self.live["slides"][self.live["index"]] if self.live["slides"] else None
+        bg = (slide or {}).get("background") or self.ctx.settings.get("default_background")
+        item = self.service.items[self.live["item"]] if self.live["item"] is not None and self.live["item"] < len(self.service.items) else None
+        if slide and bg and bg.lower().endswith(VIDEO_EXT) and self.state in ("normal", "clear"):
+            self.video.play(bg, sound=bool(item and item.kind == "media"))
+        else:
+            self.video.stop()
+        for v in (self.output, self.live_view):
+            v.logo = self.logo_img
+            v.show_slide(slide, self.state)
+        self.live_label.setText(slide.get("label", "") if slide else "")
+        nxt = self._peek_next()
+        self.next_view.show_slide(nxt, "normal", animate=False)
+        self.next_label.setText(nxt.get("label", "") if nxt else "End of service")
+
+    def _peek_next(self):
+        if self.live["item"] is None: return None
+        if self.live["index"] + 1 < len(self.live["slides"]):
+            return self.live["slides"][self.live["index"] + 1]
+        nxt = self.live["item"] + 1
+        if nxt < len(self.service.items):
+            s = self.service.items[nxt].slides(self.ctx)
+            return s[0] if s else None
+        return None
+
+    def next_slide(self):
+        if self.live["item"] is None:
+            if self.service.items: self.go_live(max(0, self.svc_list.currentRow()), 0)
+            return
+        if self.live["index"] + 1 < len(self.live["slides"]):
+            self.go_live(self.live["item"], self.live["index"] + 1)
+        elif self.live["item"] + 1 < len(self.service.items):
+            self.svc_list.setCurrentRow(self.live["item"] + 1)
+            self.go_live(self.live["item"] + 1, 0)
+
+    def prev_slide(self):
+        if self.live["item"] is None: return
+        if self.live["index"] > 0:
+            self.go_live(self.live["item"], self.live["index"] - 1)
+        elif self.live["item"] > 0:
+            self.svc_list.setCurrentRow(self.live["item"] - 1)
+            self.go_live(self.live["item"] - 1, len(self.service.items[self.live["item"] - 1].slides(self.ctx)) - 1)
+
+    def _loop_next(self):
+        n = len(self.live["slides"])
+        if n:
+            self.live["index"] = (self.live["index"] + 1) % n
+            self._present()
+            if self.svc_list.currentRow() == self.live["item"]:
+                self.slide_grid.setCurrentRow(self.live["index"])
+
+    def set_state(self, state, on):
+        for a, s in ((self.a_black, "black"), (self.a_clear, "clear"), (self.a_logo, "logo")):
+            if s != state: a.setChecked(False)
+        self.state = state if on else "normal"
+        self._present()
+
+    def toggle_output(self, on):
+        if on:
+            self.output.go()
+            n = len(QGuiApplication.screens())
+            self.statusBar().showMessage(
+                f"Showing on screen {self.output.screen_index() + 1}." if n > 1 else
+                "Only one screen is connected, so the audience view opened in a window. Connect a projector or TV to use it full screen.", 8000)
+            self.activateWindow()
+        else:
+            self.output.hide()
+
+    def eventFilter(self, obj, e):
+        from PyQt6.QtCore import QEvent
+        if e.type() == QEvent.Type.KeyPress and QApplication.activeWindow() in (self, self.output) and not e.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            if e.key() in NAV_KEYS and not self._typing():
+                self.keyPressEvent(e); return True
+        return False
+
+    def keyPressEvent(self, e):
+        k = e.key()
+        if k in (Qt.Key.Key_Space, Qt.Key.Key_Right, Qt.Key.Key_PageDown) and not self._typing():
+            self.next_slide()
+        elif k in (Qt.Key.Key_Left, Qt.Key.Key_PageUp) and not self._typing():
+            self.prev_slide()
+        elif k == Qt.Key.Key_Escape:
+            self.set_state("clear", False)
+        else:
+            super().keyPressEvent(e)
+
+    def _typing(self):
+        w = QApplication.focusWidget()
+        return isinstance(w, (QLineEdit, QPlainTextEdit, QSpinBox, QComboBox, QDateEdit))
+
+    # ---------- files
+    def new_service(self):
+        self.service = Service(); self.live = {"item": None, "slides": [], "index": -1}
+        self.loop_timer.stop(); self._present(); self._changed()
+
+    def open_service(self):
+        p, _ = QFileDialog.getOpenFileName(self, "Open service", os.path.join(USER_DATA, "services"), "Services (*.spservice)")
+        if p:
+            try:
+                self.service = Service.load(p)
+            except (OSError, ValueError) as e:
+                QMessageBox.warning(self, APP, f"Couldn't open that service: {e}"); return
+            self.live = {"item": None, "slides": [], "index": -1}; self._refresh_service()
+
+    def save_service(self):
+        if not self.service.path or self.service.path.endswith("last.spservice"):
+            p, _ = QFileDialog.getSaveFileName(self, "Save service", os.path.join(USER_DATA, "services",
+                                               f"{self.service.date} {model.slugify(self.service.name)}.spservice"), "Services (*.spservice)")
+            if not p: return
+            self.service.save(p if p.endswith(".spservice") else p + ".spservice")
+        else:
+            self.service.save()
+        self.statusBar().showMessage(f"Saved {os.path.basename(self.service.path)}", 4000)
+
+    def _open_last(self):
+        last = os.path.join(USER_DATA, "last.spservice")
+        if os.path.exists(last):
+            try:
+                self.service = Service.load(last); self.service.path = None
+            except (OSError, ValueError):
+                pass
+        if not self.service.items:
+            self.service = self._sample_service()
+        self._refresh_service()
+        if self.service.items: self.svc_list.setCurrentRow(0)
+
+    def _sample_service(self):
+        s = Service()
+        s.items = [
+            ServiceItem("announcements", name="Welcome", seconds=8, background=os.path.join(SYSTEM_DATA, "loops", "Soft Light.mp4"),
+                        slides=[{"title": "Welcome!", "body": "We're glad you're here. Service begins in a few minutes.", "image": ""},
+                                {"title": "New here?", "body": "Stop by the welcome desk after the service. We'd love to meet you.", "image": ""}]),
+            ServiceItem("song", song_id="pd-holy-holy-holy"),
+            ServiceItem("song", song_id="pd-amazing-grace", background=os.path.join(SYSTEM_DATA, "backgrounds", "Dawn.jpg")),
+            ServiceItem("scripture", ref="Psalm 23", display="Psalms 23:1-6", tr=self.ctx.settings["translation"], per=1,
+                        background=os.path.join(SYSTEM_DATA, "backgrounds", "Pasture.jpg")),
+            ServiceItem("song", song_id="pd-it-is-well-with-my-soul", background=os.path.join(SYSTEM_DATA, "loops", "Living Water.mp4")),
+            ServiceItem("song", song_id="pd-doxology"),
+        ]
+        return s
+
+    # ---------- dialogs
+    def open_settings(self):
+        if SettingsDialog(self.ctx, self).exec():
+            render._image_cache.clear(); self._load_logo()
+            self._refresh_service()
+            if self.live["item"] is not None:
+                self.live["slides"] = self.service.items[self.live["item"]].slides(self.ctx); self._present()
+
+    def ccli_report(self):
+        CCLIReport(self.ctx, self).exec()
+
+    def _load_logo(self):
+        p = self.ctx.settings.get("logo")
+        self.logo_img = QImage(p) if p and os.path.exists(p) else None
+
+    def closeEvent(self, e):
+        self.output.close(); self.video.stop()
+        self._changed()
+        super().closeEvent(e)
+
+
+def main():
+    os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP); app.setDesktopFileName("shepherdpresents")
+    app.setWindowIcon(QIcon.fromTheme("shepherdpresents"))
+    app.setStyleSheet(STYLE)
+    f = QFont("Inter"); f.setPointSize(10); app.setFont(f)
+    w = Main(); app.installEventFilter(w); w.show()
+    sys.exit(app.exec())

@@ -1,0 +1,32 @@
+{
+ "id": "pd-be-thou-my-vision",
+ "title": "Be Thou My Vision",
+ "author": "Irish hymn, tr. Mary E. Byrne, versified by Eleanor H. Hull",
+ "year": "1912",
+ "copyright": "Public Domain",
+ "ccli": "",
+ "sections": [
+  {
+   "label": "Verse 1",
+   "text": "Be Thou my Vision, O Lord of my heart;\nNaught be all else to me, save that Thou art;\nThou my best Thought, by day or by night,\nWaking or sleeping, Thy presence my light."
+  },
+  {
+   "label": "Verse 2",
+   "text": "Be Thou my Wisdom, and Thou my true Word;\nI ever with Thee and Thou with me, Lord;\nThou my great Father, I Thy true son;\nThou in me dwelling, and I with Thee one."
+  },
+  {
+   "label": "Verse 3",
+   "text": "Riches I heed not, nor man's empty praise,\nThou mine Inheritance, now and always:\nThou and Thou only, first in my heart,\nHigh King of Heaven, my Treasure Thou art."
+  },
+  {
+   "label": "Verse 4",
+   "text": "High King of Heaven, my victory won,\nMay I reach Heaven's joys, O bright Heaven's Sun!\nHeart of my own heart, whatever befall,\nStill be my Vision, O Ruler of all."
+  }
+ ],
+ "order": [
+  "Verse 1",
+  "Verse 2",
+  "Verse 3",
+  "Verse 4"
+ ]
+}
