@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdSyncs
+GenericName=Church Management
+Comment=Your church's ShepherdSyncs: members, giving, events, messaging and more
+Exec=shepherdsyncs %u
+Icon=shepherdsyncs
+Terminal=false
+Categories=Office;Network;
+Keywords=church;ministry;members;giving;events;shepherd;
+StartupWMClass=ShepherdSyncs
+MimeType=x-scheme-handler/shepherdsyncs;

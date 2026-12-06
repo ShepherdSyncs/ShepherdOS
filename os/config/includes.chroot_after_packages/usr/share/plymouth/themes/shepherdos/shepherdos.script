@@ -1,0 +1,27 @@
+Window.SetBackgroundTopColor(0.04, 0.09, 0.19);
+Window.SetBackgroundBottomColor(0.08, 0.16, 0.30);
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+logo = Sprite(Image("logo.png"));
+logo.SetPosition(cx - 80, cy - 140, 1);
+word = Sprite(Image("wordmark.png"));
+word.SetPosition(cx - 210, cy + 30, 1);
+dot_img = Image("dot.png");
+for (i = 0; i < 3; i++) { dots[i] = Sprite(dot_img); dots[i].SetPosition(cx - 34 + i * 28, cy + 130, 1); }
+t = 0;
+fun refresh() {
+  t++;
+  for (i = 0; i < 3; i++) dots[i].SetOpacity(0.25 + 0.75 * (Math.Sin((t / 9) - i * 0.9) + 1) / 2);
+}
+Plymouth.SetRefreshFunction(refresh);
+// Password prompt (encrypted disks)
+fun display_normal() { if (pw) { pw.SetOpacity(0); pwl.SetOpacity(0); } }
+fun display_password(prompt, bullets) {
+  s = prompt; for (i = 0; i < bullets; i++) s = s + " *";
+  pw = Sprite(Image.Text(s, 1, 1, 1)); pw.SetPosition(cx - pw.GetImage().GetWidth() / 2, cy + 180, 2); pw.SetOpacity(1);
+  pwl = pw;
+}
+Plymouth.SetDisplayNormalFunction(display_normal);
+Plymouth.SetDisplayPasswordFunction(display_password);
+fun message(text) { m = Sprite(Image.Text(text, 0.8, 0.8, 0.8)); m.SetPosition(cx - m.GetImage().GetWidth() / 2, Window.GetHeight() - 60, 2); }
+Plymouth.SetMessageFunction(message);

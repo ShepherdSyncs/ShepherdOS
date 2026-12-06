@@ -1,0 +1,18 @@
+#!/bin/sh
+WP=/usr/share/backgrounds/shepherdos/default.png
+sleep 3
+for m in $(xrandr --listmonitors 2>/dev/null | awk 'NR>1{print $4}') $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -o 'monitor[^/]*' | sed 's/^monitor//' | sort -u); do
+  for ws in 0 1 2 3; do
+    xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor$m/workspace$ws/last-image -n -t string -s "$WP"
+    xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor$m/workspace$ws/image-style -n -t int -s 5
+  done
+done
+
+# Live session: put "Install ShepherdOS" first in the dock (desktop icon is added by the installer package)
+if grep -q 'boot=live' /proc/cmdline; then
+  L=$HOME/.config/plank/dock1/launchers; mkdir -p $L
+  printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/calamares-install-debian.desktop\n' > $L/calamares-install-debian.dockitem
+  K=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/
+  cur=$(gsettings get $K dock-items 2>/dev/null)
+  case "$cur" in *calamares*) ;; *) gsettings set $K dock-items "$(echo "$cur" | sed "s/^\[/['calamares-install-debian.dockitem', /")" 2>/dev/null || true;; esac
+fi

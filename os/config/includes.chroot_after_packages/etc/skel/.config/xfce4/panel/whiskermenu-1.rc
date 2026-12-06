@@ -1,0 +1,10 @@
+button-icon=shepherdos-logo
+show-button-title=false
+show-button-icon=true
+button-single-row=false
+launcher-show-name=true
+launcher-show-description=false
+position-categories-alternate=true
+menu-width=520
+menu-height=560
+favorites=shepherdsyncs.desktop,firefox-esr.desktop,thunar.desktop,libreoffice-writer.desktop,libreoffice-impress.desktop,org.gnome.Software.desktop,xfce4-terminal.desktop,xfce-settings-manager.desktop

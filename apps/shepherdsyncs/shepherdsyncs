@@ -1,0 +1,187 @@
+#!/usr/bin/python3
+"""ShepherdSyncs for ShepherdOS — the ShepherdSyncs church platform as a built-in desktop app."""
+import os
+import subprocess
+import sys
+from urllib.parse import urlparse
+
+from PyQt6.QtCore import QSettings, QSize, QUrl, Qt, QStandardPaths
+from PyQt6.QtGui import QAction, QIcon, QKeySequence
+from PyQt6.QtWidgets import QApplication, QMainWindow, QToolBar, QWidget, QSizePolicy, QLabel
+from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
+from PyQt6.QtWebEngineWidgets import QWebEngineView
+
+HOME_URL = "https://shepherdsyncs.com"
+APP_NAME = "ShepherdSyncs"
+ICON = "shepherdsyncs"
+# Sites that stay inside the app (ShepherdSyncs itself plus the sign-in and payment pages it uses)
+IN_APP_DOMAINS = (
+    "shepherdsyncs.com", "base44.com", "base44.app", "workos.com", "authkit.app",
+    "stripe.com", "google.com", "microsoftonline.com", "live.com", "apple.com", "supabase.co",
+)
+
+
+def in_app(url: QUrl) -> bool:
+    host = (url.host() or "").lower()
+    return url.scheme() in ("about", "data", "blob") or any(
+        host == d or host.endswith("." + d) for d in IN_APP_DOMAINS)
+
+
+def trusted(url: QUrl) -> bool:
+    host = (url.host() or "").lower()
+    return host == "shepherdsyncs.com" or host.endswith(".shepherdsyncs.com")
+
+
+def open_external(url: QUrl):
+    subprocess.Popen(["xdg-open", url.toString()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def notify(title, body):
+    subprocess.Popen(["notify-send", "-a", APP_NAME, "-i", ICON, title or APP_NAME, body or ""],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class Page(QWebEnginePage):
+    def __init__(self, profile, parent, window_factory):
+        super().__init__(profile, parent)
+        self._window_factory = window_factory
+        # Qt >= 6.8 permission API, with fallback to the older one
+        if hasattr(self, "permissionRequested"):
+            self.permissionRequested.connect(self._on_permission)
+        else:
+            self.featurePermissionRequested.connect(self._on_feature)
+
+    def _on_permission(self, permission):
+        if trusted(permission.origin()):
+            permission.grant()
+        else:
+            permission.deny()
+
+    def _on_feature(self, origin, feature):
+        policy = (QWebEnginePage.PermissionPolicy.PermissionGrantedByUser if trusted(origin)
+                  else QWebEnginePage.PermissionPolicy.PermissionDeniedByUser)
+        self.setFeaturePermission(origin, feature, policy)
+
+    def acceptNavigationRequest(self, url, nav_type, is_main_frame):
+        if url.scheme() in ("mailto", "tel", "sms"):
+            open_external(url)
+            return False
+        if is_main_frame and nav_type == QWebEnginePage.NavigationType.NavigationTypeLinkClicked and not in_app(url):
+            open_external(url)
+            return False
+        return super().acceptNavigationRequest(url, nav_type, is_main_frame)
+
+    def createWindow(self, _type):
+        # Pop-ups (sign-in windows, receipts…) open in a small app window;
+        # anything outside the allowed sites is handed to the web browser.
+        return self._window_factory().view.page()
+
+
+class Window(QMainWindow):
+    windows = []
+
+    def __init__(self, profile, url=None, popup=False):
+        super().__init__()
+        Window.windows.append(self)
+        self.profile = profile
+        self.popup = popup
+        self.setWindowTitle(APP_NAME)
+        self.setWindowIcon(QIcon.fromTheme(ICON))
+        self.view = QWebEngineView(self)
+        page = Page(profile, self.view, lambda: Window(profile, popup=True))
+        self.view.setPage(page)
+        page.urlChanged.connect(self._url_changed)
+        page.windowCloseRequested.connect(self.close)
+        page.fullScreenRequested.connect(self._fullscreen)
+        self.view.titleChanged.connect(lambda t: self.setWindowTitle(f"{t} — {APP_NAME}" if t and t != APP_NAME else APP_NAME))
+        self.setCentralWidget(self.view)
+        if not popup:
+            self._toolbar()
+        self.settings = QSettings("ShepherdOS", "ShepherdSyncs")
+        geo = self.settings.value("geometry") if not popup else None
+        if geo is not None:
+            self.restoreGeometry(geo)
+        else:
+            self.resize(QSize(1280, 820) if not popup else QSize(520, 680))
+        if url:
+            self.view.load(QUrl(url))
+        self.show()
+
+    def _toolbar(self):
+        tb = QToolBar("Navigation", self)
+        tb.setMovable(False)
+        tb.setIconSize(QSize(18, 18))
+        self.addToolBar(tb)
+        def act(icon, text, slot, keys=None):
+            a = QAction(QIcon.fromTheme(icon), text, self)
+            a.triggered.connect(slot)
+            if keys:
+                a.setShortcuts(keys if isinstance(keys, list) else [keys])
+            tb.addAction(a)
+            return a
+        act("go-previous", "Back", self.view.back, QKeySequence.StandardKey.Back)
+        act("go-next", "Forward", self.view.forward, QKeySequence.StandardKey.Forward)
+        act("view-refresh", "Reload", self.view.reload, [QKeySequence.StandardKey.Refresh, QKeySequence("Ctrl+R")])
+        act("go-home", "ShepherdSyncs home", lambda: self.view.load(QUrl(HOME_URL)), QKeySequence("Alt+Home"))
+        spacer = QWidget(); spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        tb.addWidget(spacer)
+        self.host_label = QLabel("")
+        self.host_label.setStyleSheet("color: #6b7280; padding-right: 8px;")
+        tb.addWidget(self.host_label)
+        act("web-browser", "Open in web browser", lambda: open_external(self.view.url()))
+        # zoom shortcuts
+        for keys, delta in (("Ctrl++", 0.1), ("Ctrl+=", 0.1), ("Ctrl+-", -0.1)):
+            a = QAction(self); a.setShortcut(QKeySequence(keys))
+            a.triggered.connect(lambda _=False, d=delta: self.view.setZoomFactor(max(0.5, min(2.5, self.view.zoomFactor() + d))))
+            self.addAction(a)
+        z = QAction(self); z.setShortcut(QKeySequence("Ctrl+0")); z.triggered.connect(lambda: self.view.setZoomFactor(1.0)); self.addAction(z)
+
+    def _fullscreen(self, request):
+        request.accept()
+        self.showFullScreen() if request.toggleOn() else self.showNormal()
+
+    def _url_changed(self, url):
+        if hasattr(self, "host_label"):
+            self.host_label.setText(("🔒 " if url.scheme() == "https" else "") + (url.host() or ""))
+        # A pop-up that wandered off to an unrelated site: hand it to the browser
+        if self.popup and url.isValid() and url.scheme().startswith("http") and not in_app(url):
+            open_external(url)
+            self.close()
+
+    def closeEvent(self, e):
+        if not self.popup:
+            self.settings.setValue("geometry", self.saveGeometry())
+        if self in Window.windows:
+            Window.windows.remove(self)
+        super().closeEvent(e)
+
+
+def on_download(item):
+    folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or os.path.expanduser("~/Downloads")
+    os.makedirs(folder, exist_ok=True)
+    item.setDownloadDirectory(folder)
+    item.accept()
+    item.isFinishedChanged.connect(lambda: notify("Download complete", os.path.join(folder, item.downloadFileName())))
+
+
+def main():
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-smooth-scrolling")
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    app.setDesktopFileName("shepherdsyncs")
+    app.setWindowIcon(QIcon.fromTheme(ICON))
+    profile = QWebEngineProfile("shepherdsyncs", app)   # named = saved logins between sessions
+    profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+    profile.setHttpUserAgent(profile.httpUserAgent() + " ShepherdOS/0.2 ShepherdSyncsDesktop/1.0")
+    s = profile.settings()
+    s.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
+    s.setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True)
+    profile.downloadRequested.connect(on_download)
+    profile.setNotificationPresenter(lambda n: notify(n.title(), n.message()))
+    start = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("https://") else HOME_URL
+    Window(profile, start)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

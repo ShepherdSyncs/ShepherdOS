@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ShepherdOS
+Description=ShepherdOS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/shepherdos
+ScriptFile=/usr/share/plymouth/themes/shepherdos/shepherdos.script

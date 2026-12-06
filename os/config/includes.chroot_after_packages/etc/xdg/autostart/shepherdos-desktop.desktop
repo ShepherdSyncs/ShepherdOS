@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdOS desktop setup
+Exec=/usr/libexec/shepherdos/first-login
+OnlyShowIn=XFCE;
+NoDisplay=true

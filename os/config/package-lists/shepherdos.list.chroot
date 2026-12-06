@@ -1,0 +1,86 @@
+# Live system + kernel
+live-boot
+live-config
+live-config-systemd
+linux-image-amd64
+sudo
+# Desktop (macOS-style: top bar + dock)
+xorg
+xfce4
+xfce4-whiskermenu-plugin
+xfce4-pulseaudio-plugin
+xfce4-power-manager
+xfce4-notifyd
+xfce4-screenshooter
+xfce4-taskmanager
+xfce4-terminal
+plank
+thunar-archive-plugin
+thunar-volman
+gvfs-backends
+file-roller
+ristretto
+mousepad
+catfish
+menulibre
+mugshot
+lightdm
+slick-greeter
+orchis-gtk-theme
+papirus-icon-theme
+fonts-inter
+fonts-noto-color-emoji
+fonts-dejavu
+fonts-liberation2
+# Hardware, network, sound
+network-manager-gnome
+blueman
+pipewire-audio
+pavucontrol
+cups
+system-config-printer
+firmware-linux-free
+firmware-linux-nonfree
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+intel-microcode
+amd64-microcode
+spice-vdagent
+open-vm-tools-desktop
+qemu-guest-agent
+# Everyday apps
+firefox-esr
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-gtk3
+vlc
+gnome-software
+gnome-disk-utility
+gparted
+htop
+curl
+# Installer + boot splash
+calamares
+calamares-settings-debian
+plymouth
+plymouth-themes
+# Runtime for ShepherdPresents (next phase)
+python3-pyqt6
+python3-pyqt6.qtmultimedia
+# Extra hardware firmware (explicit list; avoids installers that download at build time)
+firmware-amd-graphics
+firmware-brcm80211
+firmware-intel-sound
+firmware-sof-signed
+firmware-mediatek
+firmware-libertas
+firmware-ti-connectivity
+firmware-bnx2
+firmware-bnx2x
+firmware-intel-graphics
+dconf-cli
+python3-pyqt6.qtwebengine
+libnotify-bin

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b4f86"/>
+      <stop offset="1" stop-color="#132845"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d58a"/>
+      <stop offset="1" stop-color="#d49a2e"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <!-- rolling hill -->
+  <path d="M8 186 C 70 160, 150 160, 248 190 L 248 192 C 248 222, 226 248, 192 248 L 64 248 C 30 248, 8 222, 8 192 Z" fill="#3f7a5a" opacity="0.9"/>
+  <!-- shepherd's crook -->
+  <path d="M104 214 L104 92 C104 46, 172 46, 172 92 L172 108"
+        fill="none" stroke="url(#gold)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- star -->
+  <path d="M200 38 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z" fill="#f6d58a"/>
+</svg>

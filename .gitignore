@@ -1,0 +1,7 @@
+os/chroot/
+os/binary/
+os/cache/
+os/.build/
+os/*.iso
+os/*.sha256
+os/config/packages.binary/*.deb

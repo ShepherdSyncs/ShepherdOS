@@ -1,0 +1,65 @@
+#!/bin/sh
+set -e
+echo "I: Applying ShepherdOS branding"
+# --- OS identity (diverted so updates don't revert it) ---
+dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
+cat > /usr/lib/os-release <<'OS'
+PRETTY_NAME="ShepherdOS 0.2 (Genesis)"
+NAME="ShepherdOS"
+VERSION_ID="0.2"
+VERSION="0.2 (Genesis)"
+VERSION_CODENAME=trixie
+ID=shepherdos
+ID_LIKE=debian
+HOME_URL="https://shepherdsyncs.com"
+SUPPORT_URL="https://shepherdsyncs.com"
+BUG_REPORT_URL="https://shepherdsyncs.com"
+LOGO=shepherdos-logo
+OS
+ln -sf ../usr/lib/os-release /etc/os-release
+for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null; done
+printf 'ShepherdOS 0.2 "Genesis" \\n \\l\n\n' > /etc/issue
+echo 'ShepherdOS 0.2' > /etc/issue.net
+printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.2\nDISTRIB_CODENAME=genesis\nDISTRIB_DESCRIPTION="ShepherdOS 0.2 (Genesis)"\n' > /etc/lsb-release
+
+# --- Themes: pick what the packages actually ship ---
+GTK=Adwaita; for t in Orchis-Light Orchis; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
+GTKD=Adwaita-dark; for t in Orchis-Dark; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTKD=$t; break; }; done
+XFWM=Default; for t in $GTK Orchis-Light Orchis; do [ -d /usr/share/themes/$t/xfwm4 ] && { XFWM=$t; break; }; done
+echo "I: GTK=$GTK DARK=$GTKD XFWM=$XFWM"
+sed -i "s/@GTK_THEME@/$GTK/; s/@XFWM_THEME@/$XFWM/" /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml
+sed -i "s/@GTK_THEME_DARK@/$GTKD/" /etc/lightdm/slick-greeter.conf
+
+# --- Wallpaper default for anything using Debian's alternative ---
+update-alternatives --install /usr/share/images/desktop-base/desktop-background desktop-background /usr/share/backgrounds/shepherdos/default.png 100 || true
+update-alternatives --set desktop-background /usr/share/backgrounds/shepherdos/default.png || true
+
+# --- Dock defaults ---
+dconf update
+
+# --- Boot splash ---
+plymouth-set-default-theme shepherdos || true
+
+# --- Installer branding ---
+if [ -d /etc/calamares/branding/debian ]; then
+  rm -rf /etc/calamares/branding/shepherdos
+  cp -a /etc/calamares/branding/debian /etc/calamares/branding/shepherdos
+  cp /etc/calamares/branding/shepherdos-assets/* /etc/calamares/branding/shepherdos/
+  B=/etc/calamares/branding/shepherdos/branding.desc
+  sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
+  sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
+  sed -i -E 's/^( *version:).*/\1             0.2/; s/^( *shortVersion:).*/\1        0.2/' $B
+  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.2 (Genesis)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.2/' $B
+  sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
+  sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
+  sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B
+  sed -i -E 's/^slideshow:.*/slideshow:          "show.qml"/' $B
+  sed -i -E 's/^branding:.*/branding: shepherdos/' /etc/calamares/settings.conf
+fi
+rm -rf /etc/calamares/branding/shepherdos-assets
+D=/usr/share/applications/calamares-install-debian.desktop
+if [ -f $D ]; then sed -i -E '/^(Name|GenericName|Comment)\[/d; s/^Name=.*/Name=Install ShepherdOS/; s/^GenericName=.*/GenericName=System Installer/; s/^Icon=.*/Icon=shepherdos-logo/' $D; fi
+
+gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+update-initramfs -u -k all || true
+sed -i 's/Install Debian/Install ShepherdOS/; s/Icon=install-debian/Icon=shepherdos-logo/' /usr/bin/add-calamares-desktop-icon

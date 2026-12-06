@@ -1,0 +1,12 @@
+#!/bin/sh
+# Add grub-pc (BIOS bootloader) to the ISO package pool used by the installer
+set -e
+echo "I: Adding grub-pc to installer pool ($(pwd))"
+mkdir -p pool/main/g/grub2
+cp ../config/packages.binary/*.deb pool/main/g/grub2/
+apt-ftparchive packages pool/main > dists/trixie/main/binary-amd64/Packages
+gzip -9nc dists/trixie/main/binary-amd64/Packages > dists/trixie/main/binary-amd64/Packages.gz
+cd dists/trixie
+apt-ftparchive -o APT::FTPArchive::Release::Suite=trixie -o APT::FTPArchive::Release::Codename=trixie \
+  -o APT::FTPArchive::Release::Components=main -o APT::FTPArchive::Release::Architectures=amd64 \
+  -o APT::FTPArchive::Release::Label=ShepherdOS release . > ../Release.tmp && mv ../Release.tmp Release
