@@ -9,6 +9,7 @@ for p in grub-pc grub-pc-bin; do
       http://deb.debian.org/debian/pool/main/g/grub2/${p}_${GRUB_VER}_amd64.deb
 done
 lb clean
+lb config   # re-reads the saved config in config/ and marks it ready
 lb build
 mv ShepherdOS-*-amd64.hybrid.iso ShepherdOS.iso
 sha256sum ShepherdOS.iso > ShepherdOS.iso.sha256
