@@ -117,10 +117,10 @@ class SongEditor(QDialog):
         f = QFormLayout()
         self.title = QLineEdit(song.title); self.author = QLineEdit(song.author)
         self.copyright = QLineEdit(song.copyright); self.ccli = QLineEdit(song.ccli)
-        self.ccli.setPlaceholderText("From SongSelect or the song's sheet music, e.g. 22025")
+        self.ccli.setPlaceholderText("Optional. If you have it, it shows on the slide")
         self.copyright.setPlaceholderText("e.g. 2004 Example Music Publishing, or Public Domain")
         f.addRow("Title", self.title); f.addRow("Written by", self.author)
-        f.addRow("Copyright", self.copyright); f.addRow("CCLI Song #", self.ccli)
+        f.addRow("Copyright", self.copyright); f.addRow("CCLI Song # (optional)", self.ccli)
         self.lyrics = QPlainTextEdit(song.lyrics_text() or "[Verse 1]\n\n\n[Chorus]\n")
         self.lyrics.setFont(QFont("DejaVu Sans Mono", 11))
         self.order = QLineEdit(", ".join(song.order))
@@ -160,11 +160,6 @@ class SongEditor(QDialog):
         self._apply(self.song)
         if not self.song.sections:
             QMessageBox.warning(self, APP, "Add some lyrics before saving."); return
-        if self.song.copyright.lower() not in ("", "public domain") and not self.song.ccli:
-            r = QMessageBox.question(self, APP, "This song has a copyright but no CCLI Song #. Displaying it in "
-                                     "church usually needs a CCLI license number on screen. Save anyway?")
-            if r != QMessageBox.StandardButton.Yes:
-                return
         self.song.save(); self.accept()
 
 
@@ -247,7 +242,7 @@ class SettingsDialog(QDialog):
         self.ctx = ctx; s = ctx.settings
         self.setWindowTitle("Settings"); self.resize(620, 640)
         self.church = QLineEdit(s["church_name"]); self.lic = QLineEdit(s["ccli_license"])
-        self.lic.setPlaceholderText("Your church's CCLI Copyright License number")
+        self.lic.setPlaceholderText("Optional. Your church's CCLI license number")
         self.show_ccli = QCheckBox("Show the song's CCLI information on song slides"); self.show_ccli.setChecked(bool(s["show_ccli"]))
         self.logo = QLineEdit(s.get("logo", "")); self.logo.setReadOnly(True)
         self.font = QFontComboBox(); self.font.setCurrentFont(QFont(s["font_family"]))
@@ -273,7 +268,7 @@ class SettingsDialog(QDialog):
         f = QFormLayout(self)
         f.addRow(QLabel("<b>Church</b>")); f.addRow("Church name", self.church)
         f.addRow("Logo", row(self.logo, button("Choose…", self._pick), button("Remove", lambda: self.logo.setText("")), stretch_first=True))
-        f.addRow(QLabel("<b>Copyright</b>")); f.addRow("CCLI License #", self.lic); f.addRow("", self.show_ccli)
+        f.addRow(QLabel("<b>Copyright</b>")); f.addRow("CCLI License # (optional)", self.lic); f.addRow("", self.show_ccli)
         f.addRow(QLabel("<b>Words on screen</b>")); f.addRow("Font", self.font); f.addRow("Size", self.size); f.addRow("", self.bold)
         f.addRow("Color", self.color); f.addRow("", self.shadow); f.addRow("Lyrics per slide, up to", self.lines)
         f.addRow("Default Bible", self.tr)
@@ -510,7 +505,7 @@ class Main(QMainWindow):
                 QMessageBox.warning(self, APP, f"Couldn't read {os.path.basename(p)}: {e}")
         if n:
             self.ctx.songs.reload(); self._fill_songs()
-            self.statusBar().showMessage(f"Imported {n} song{'s' if n > 1 else ''}. Check each one's CCLI Song # before using it.", 8000)
+            self.statusBar().showMessage(f"Imported {n} song{'s' if n > 1 else ''}.", 8000)
 
     def delete_song(self):
         s = self.current_song()

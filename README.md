@@ -26,7 +26,7 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 
 Worship presentation software built into ShepherdOS (new in 0.3):
 
-- Song library with sections and song order, CCLI Song # and license number on slides, SongSelect lyrics (.txt) import, and a CCLI usage report
+- Song library with sections and song order, optional CCLI Song # and license number shown on slides when entered, SongSelect lyrics (.txt) import, and a CCLI usage report
 - Bible lookup in KJV, WEB and YLT (all public domain), e.g. `John 3:16-18`, `Ps 23`, `Rom 8:28, 31`
 - Three screens: the operator's computer (live and next previews, stage messages), the full-screen audience output, and a confidence monitor for the stage (current and next lyrics, clock, service timer, messages)
 - Still and moving backgrounds, your own pictures and videos, looping announcement slides
