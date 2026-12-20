@@ -19,7 +19,7 @@ input:focus, select:focus, button:focus-visible { outline: 3px solid var(--gold)
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .check { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .check input { width: 22px; height: 22px; }
-button { font: 600 17px/1 inherit; font-family: inherit; border: 0; border-radius: 14px; padding: 16px; cursor: pointer; }
+button { font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; border: 0; border-radius: 14px; padding: 16px; cursor: pointer; }
 #go { background: var(--gold); color: #2a0d14; margin-top: 4px; }
 .err { color: #ff8a80; min-height: 1.5em; margin: 0; }
 .fine { color: var(--muted); font-size: 13px; margin-top: 18px; }
