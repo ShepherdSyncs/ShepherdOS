@@ -220,7 +220,7 @@ class ConfidenceWindow(QWidget):
         pad = 48 * u
 
         # top bar: label · elapsed · clock
-        p.setFont(font(54, True)); p.setPen(QColor("#f2c46d"))
+        p.setFont(font(54, True)); p.setPen(QColor("#D4A843"))
         label = (self.current or {}).get("label", "") or "Waiting for the first slide"
         p.drawText(QRectF(pad, pad * 0.6, W * 0.6, 80 * u), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), label)
         now = time.strftime("%-I:%M %p")
@@ -228,7 +228,7 @@ class ConfidenceWindow(QWidget):
         p.drawText(QRectF(W * 0.55, pad * 0.6, W * 0.45 - pad, 80 * u), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), now)
         if self.started:
             el = int(time.time() - self.started)
-            p.setFont(font(40)); p.setPen(QColor("#9aa6bd"))
+            p.setFont(font(40)); p.setPen(QColor("#9DA7AC"))
             p.drawText(QRectF(W * 0.55, pad * 0.6 + 80 * u, W * 0.45 - pad, 50 * u),
                        int(Qt.AlignmentFlag.AlignRight), f"Service {el // 3600}:{el % 3600 // 60:02d}:{el % 60:02d}")
         state_note = {"black": "AUDIENCE SCREEN IS BLACK", "clear": "WORDS HIDDEN ON AUDIENCE SCREEN", "logo": "LOGO ON AUDIENCE SCREEN"}.get(self.audience_state)
@@ -256,9 +256,9 @@ class ConfidenceWindow(QWidget):
         p.drawText(cur_box, flags, text)
 
         # divider + next slide
-        p.fillRect(QRectF(pad, top + avail * 0.655, W - 2 * pad, 3 * u), QColor("#3a4560"))
+        p.fillRect(QRectF(pad, top + avail * 0.655, W - 2 * pad, 3 * u), QColor("#145B66"))
         nlabel = ("Next: " + self.next.get("label", "")) if self.next else "End of service"
-        p.setFont(font(40, True)); p.setPen(QColor("#9aa6bd"))
+        p.setFont(font(40, True)); p.setPen(QColor("#9DA7AC"))
         p.drawText(QRectF(pad, nxt_box.top(), W - 2 * pad, 56 * u), int(Qt.AlignmentFlag.AlignLeft), nlabel)
         nb = QRectF(pad, nxt_box.top() + 60 * u, W - 2 * pad, nxt_box.height() - 60 * u)
         ntext = self.slide_text(self.next)
@@ -267,13 +267,13 @@ class ConfidenceWindow(QWidget):
             if QFontMetricsF(font(size)).boundingRect(nb, int(Qt.TextFlag.TextWordWrap), ntext).height() <= nb.height():
                 break
             size -= 3
-        p.setFont(font(size)); p.setPen(QColor("#c9d3e6"))
+        p.setFont(font(size)); p.setPen(QColor("#D1D5D9"))
         p.drawText(nb, int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), ntext)
 
         # message from the booth
         if self.message:
             r = QRectF(0, H - msg_h, W, msg_h)
-            p.fillRect(r, QColor("#b3261e") if self._flash else QColor("#8c1d17"))
+            p.fillRect(r, QColor("#e5383b") if self._flash else QColor("#a8262a"))
             p.setFont(font(72, True)); p.setPen(QColor("white"))
             p.drawText(r, int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), self.message)
         p.end()

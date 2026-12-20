@@ -38,7 +38,7 @@ DEFAULT_SETTINGS = {
     "lines_per_slide": 4,
     "verses_per_slide": 1,
     "translation": "KJV",
-    "default_background": os.path.join(SYSTEM_DATA, "backgrounds", "Deep Blue.jpg"),
+    "default_background": os.path.join(SYSTEM_DATA, "backgrounds", "ShepherdSyncs Teal.jpg"),
     "logo": "",
     "announcement_seconds": 8,
 }

@@ -23,9 +23,9 @@ terminal-font: "Unifont Regular 16"
         width = 45%
         top = 52%
         height = 48%-80
-        item_color = "#c9d3e6"
+        item_color = "#D1D5D9"
 	item_font = "Unifont Regular 16"
-        selected_item_color= "#f6d58a"
+        selected_item_color= "#38C6D7"
 	selected_item_font = "Unifont Regular 16"
         item_height = 16
         item_padding = 0
@@ -44,8 +44,8 @@ terminal-font: "Unifont Regular 16"
         width = 70%
         font = "Unifont Regular 16"
         text_color = "#000000"
-        fg_color = "#f6d58a"
-        bg_color = "#1b2b48"
+        fg_color = "#2FA4B5"
+        bg_color = "#0B2A33"
         border_color = "#ffffff"
         text = "@TIMEOUT_NOTIFICATION_LONG@"
 }

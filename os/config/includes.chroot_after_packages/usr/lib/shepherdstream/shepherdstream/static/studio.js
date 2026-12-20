@@ -87,16 +87,16 @@
     titleCanvas.width = W; titleCanvas.height = H;
     const c = titleCanvas.getContext("2d");
     const draw = (img) => {
-      c.fillStyle = "#0e1b33"; c.fillRect(0, 0, W, H);
+      c.fillStyle = "#071920"; c.fillRect(0, 0, W, H);
       if (img) { const s = Math.max(W / img.width, H / img.height); c.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s); }
-      c.fillStyle = "rgba(5,10,22,.35)"; c.fillRect(0, 0, W, H);
+      c.fillStyle = "rgba(5,15,20,.35)"; c.fillRect(0, 0, W, H);
       const text = $("title-text").value.trim() || "Our service will begin shortly";
       c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "white";
       c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = H * 0.02;
       let size = H * 0.085; c.font = `700 ${size}px Inter, sans-serif`;
       while (c.measureText(text).width > W * 0.84 && size > 20) { size -= 2; c.font = `700 ${size}px Inter, sans-serif`; }
       c.fillText(text, W / 2, H * 0.46);
-      if (settings.church_name) { c.font = `500 ${H * 0.04}px Inter, sans-serif`; c.fillStyle = "#f2c46d"; c.fillText(settings.church_name, W / 2, H * 0.58); }
+      if (settings.church_name) { c.font = `500 ${H * 0.04}px Inter, sans-serif`; c.fillStyle = "#D4A843"; c.fillText(settings.church_name, W / 2, H * 0.58); }
       c.shadowBlur = 0;
       const t = byId("title"); if (t) t.el.getContext("2d").drawImage(titleCanvas, 0, 0, t.el.width, t.el.height);
     };
@@ -359,8 +359,8 @@
       ctx.font = `500 ${h2 * 0.58}px Inter, sans-serif`; const w2 = ctx.measureText(l2).width;
       const bw = Math.max(w1, w2) + H * 0.07;
       ctx.save(); ctx.beginPath(); ctx.rect(x, 0, bw * t + 8, H); ctx.clip();
-      ctx.fillStyle = "rgba(14,20,36,.88)"; ctx.fillRect(x, y, bw, h1 + (l2 ? h2 : 0));
-      ctx.fillStyle = "#f2c46d"; ctx.fillRect(x, y, H * 0.008, h1 + (l2 ? h2 : 0));
+      ctx.fillStyle = "rgba(7,25,32,.9)"; ctx.fillRect(x, y, bw, h1 + (l2 ? h2 : 0));
+      ctx.fillStyle = "#2FA4B5"; ctx.fillRect(x, y, H * 0.008, h1 + (l2 ? h2 : 0));
       ctx.textBaseline = "middle"; ctx.fillStyle = "white"; ctx.font = `700 ${h1 * 0.56}px Inter, sans-serif`;
       ctx.fillText(l1, x + H * 0.035, y + h1 / 2 + 1);
       if (l2) { ctx.fillStyle = "#c9d3e6"; ctx.font = `500 ${h2 * 0.58}px Inter, sans-serif`; ctx.fillText(l2, x + H * 0.035, y + h1 + h2 * 0.42); }

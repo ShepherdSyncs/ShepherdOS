@@ -52,7 +52,7 @@ def luminance(img, key=None):
 def draw_cover(p, img, rect):
     if img is None:
         g = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        g.setColorAt(0, QColor("#0e1b33")); g.setColorAt(1, QColor("#1c3358"))
+        g.setColorAt(0, QColor("#071920")); g.setColorAt(1, QColor("#0B2A33"))
         p.fillRect(rect, g)
         return
     iw, ih = img.width(), img.height()
@@ -166,7 +166,7 @@ def render(p: QPainter, target: QRectF, slide, settings, state="normal", video_f
         if title:
             draw_text(p, QRectF(text_box.left(), top, text_box.width(), th), title, tf, color, shadow, align | Qt.AlignmentFlag.AlignTop)
         if body:
-            accent = QColor("#f2c46d") if color.lightnessF() > 0.5 else QColor("#2b4f86")
+            accent = QColor("#D4A843") if color.lightnessF() > 0.5 else QColor("#1F7A8C")
             p.fillRect(QRectF(text_box.left() if image is not None else W / 2 - 60, top + th + 16, 120, 6), accent)
             draw_text(p, QRectF(text_box.left(), top + th + 40, text_box.width(), bh), body, bf, color, shadow, align | Qt.AlignmentFlag.AlignTop)
         p.restore(); return

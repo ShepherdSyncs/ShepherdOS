@@ -1,4 +1,4 @@
-:root { --bg:#14080b; --panel:#22121a; --ink:#f7eee8; --muted:#bfa9ae; --gold:#f2c46d; --red:#ff3b3b; --green:#2ecc71; }
+:root { --bg:#071920; --panel:#0B2A33; --ink:#D1D5D9; --muted:#9DA7AC; --gold:#D4A843; --teal:#1F7A8C; --teal2:#2FA4B5; --glow:#38C6D7; --red:#ff3b3b; --green:#2ecc71; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
   font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -8,19 +8,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
 .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); }
 .brand img { width: 34px; height: 34px; }
 .brand b { color: var(--ink); font-weight: 600; }
-h1 { font-size: 28px; line-height: 1.15; margin: 28px 0 10px; letter-spacing: -.01em; }
+h1 { font-family: Montserrat, -apple-system, sans-serif; font-weight: 700; font-size: 28px; line-height: 1.15; margin: 28px 0 10px; letter-spacing: -.01em; }
 .lead { color: var(--muted); margin: 0 0 22px; }
 .lead b { color: var(--ink); }
 form { display: grid; gap: 14px; }
 label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); font-weight: 500; }
-input, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #3a2530; border-radius: 12px; padding: 13px 14px; width: 100%; }
+input, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #16454f; border-radius: 12px; padding: 13px 14px; width: 100%; }
 #code { font-size: 24px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; text-align: center; }
-input:focus, select:focus, button:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+input:focus, select:focus, button:focus-visible { outline: 3px solid var(--glow); outline-offset: 1px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .check { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .check input { width: 22px; height: 22px; }
 button { font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; border: 0; border-radius: 14px; padding: 16px; cursor: pointer; }
-#go { background: var(--gold); color: #2a0d14; margin-top: 4px; }
+#go { background: linear-gradient(135deg, var(--teal), var(--teal2)); color: #fff; margin-top: 4px; }
 .err { color: #ff8a80; min-height: 1.5em; margin: 0; }
 .fine { color: var(--muted); font-size: 13px; margin-top: 18px; }
 
@@ -40,6 +40,6 @@ button { font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1
   padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, #000a); }
 .controls button { background: #fff2; color: white; padding: 12px 16px; font-size: 15px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .controls .danger { background: #c62828; }
-#zoom { width: 34%; max-width: 220px; padding: 0; background: transparent; border: 0; accent-color: var(--gold); }
+#zoom { width: 34%; max-width: 220px; padding: 0; background: transparent; border: 0; accent-color: var(--glow); }
 .rotate { position: absolute; left: 0; right: 0; top: 46%; text-align: center; color: #fffa; font-size: 15px; pointer-events: none; margin: 0; }
 @media (orientation: landscape) { .rotate { display: none; } }

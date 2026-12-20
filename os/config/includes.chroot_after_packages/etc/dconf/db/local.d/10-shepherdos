@@ -1,5 +1,5 @@
 [net/launchpad/plank/docks/dock1]
-theme='Transparent'
+theme='ShepherdOS'
 icon-size=52
 zoom-enabled=true
 zoom-percent=140

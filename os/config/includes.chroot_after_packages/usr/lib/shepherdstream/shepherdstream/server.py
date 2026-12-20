@@ -34,7 +34,7 @@ DEFAULTS = {
     "lower_third_style": "dark",
     "logo_corner": "top-right",
     "title_text": "Our service will begin shortly",
-    "title_background": "Dawn.jpg",
+    "title_background": "ShepherdSyncs Teal.jpg",
 }
 
 RTMP = {

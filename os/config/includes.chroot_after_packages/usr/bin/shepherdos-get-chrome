@@ -11,12 +11,12 @@ class W(QWidget):
         self.setWindowTitle("Install Google Chrome"); self.setWindowIcon(QIcon.fromTheme("google-chrome", QIcon.fromTheme("web-browser")))
         self.resize(560, 360)
         v = QVBoxLayout(self); v.setContentsMargins(22, 20, 22, 20)
-        t = QLabel("Google Chrome"); t.setStyleSheet("font-size: 20px; font-weight: 700;"); v.addWidget(t)
+        t = QLabel("Google Chrome"); t.setStyleSheet("font-family: Montserrat; font-size: 20px; font-weight: 700; color: white;"); v.addWidget(t)
         self.msg = QLabel(); self.msg.setWordWrap(True); v.addWidget(self.msg)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.hide(); v.addWidget(self.log, 1)
         v.addStretch(1)
         h = QHBoxLayout(); h.addStretch(1)
-        self.btn = QPushButton(); self.btn.setStyleSheet("background:#1c3358;color:white;border-radius:8px;padding:8px 18px;font-weight:600;")
+        self.btn = QPushButton(); self.btn.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1F7A8C,stop:1 #2FA4B5);color:white;border:0;border-radius:8px;padding:8px 18px;font-weight:600;")
         self.btn.clicked.connect(self.go); h.addWidget(self.btn); v.addLayout(h)
         self.refresh()
 
@@ -48,4 +48,5 @@ class W(QWidget):
         self.refresh()
 
 app = QApplication(sys.argv); f = QFont("Inter"); f.setPointSize(10); app.setFont(f)
+app.setStyleSheet("QWidget { background: #071920; color: #D1D5D9; } QPlainTextEdit { background: #050f14; border: 1px solid #12404b; border-radius: 8px; }")
 w = W(); w.show(); sys.exit(app.exec())

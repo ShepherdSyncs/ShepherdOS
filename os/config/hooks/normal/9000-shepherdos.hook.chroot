@@ -4,10 +4,10 @@ echo "I: Applying ShepherdOS branding"
 # --- OS identity (diverted so updates don't revert it) ---
 dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
 cat > /usr/lib/os-release <<'OS'
-PRETTY_NAME="ShepherdOS 0.4 (Leviticus)"
+PRETTY_NAME="ShepherdOS 0.5 (Numbers)"
 NAME="ShepherdOS"
-VERSION_ID="0.4"
-VERSION="0.4 (Leviticus)"
+VERSION_ID="0.5"
+VERSION="0.5 (Numbers)"
 VERSION_CODENAME=trixie
 ID=shepherdos
 ID_LIKE=debian
@@ -18,17 +18,22 @@ LOGO=shepherdos-logo
 OS
 ln -sf ../usr/lib/os-release /etc/os-release
 for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null; done
-printf 'ShepherdOS 0.4 "Leviticus" \\n \\l\n\n' > /etc/issue
-echo 'ShepherdOS 0.4' > /etc/issue.net
-printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.4\nDISTRIB_CODENAME=leviticus\nDISTRIB_DESCRIPTION="ShepherdOS 0.4 (Leviticus)"\n' > /etc/lsb-release
+printf 'ShepherdOS 0.5 "Numbers" \\n \\l\n\n' > /etc/issue
+echo 'ShepherdOS 0.5' > /etc/issue.net
+printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.5\nDISTRIB_CODENAME=numbers\nDISTRIB_DESCRIPTION="ShepherdOS 0.5 (Numbers)"\n' > /etc/lsb-release
 
 # --- Themes: pick what the packages actually ship ---
-GTK=Adwaita; for t in Orchis-Light Orchis; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
-GTKD=Adwaita-dark; for t in Orchis-Dark; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTKD=$t; break; }; done
-XFWM=Default; for t in $GTK Orchis-Light Orchis; do [ -d /usr/share/themes/$t/xfwm4 ] && { XFWM=$t; break; }; done
+GTK=Adwaita; for t in ShepherdOS-Dark Orchis-Dark Orchis-Light; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
+GTKD=Adwaita-dark; for t in ShepherdOS-Dark Orchis-Dark; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTKD=$t; break; }; done
+XFWM=Default; for t in ShepherdOS-Dark $GTK Orchis-Dark; do [ -d /usr/share/themes/$t/xfwm4 ] && { XFWM=$t; break; }; done
 echo "I: GTK=$GTK DARK=$GTKD XFWM=$XFWM"
 sed -i "s/@GTK_THEME@/$GTK/; s/@XFWM_THEME@/$XFWM/" /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml
 sed -i "s/@GTK_THEME_DARK@/$GTKD/" /etc/lightdm/slick-greeter.conf
+
+# --- System-wide default theme (login screen, root dialogs, new users) ---
+mkdir -p /etc/gtk-3.0 /etc/gtk-4.0
+printf '[Settings]\ngtk-theme-name=%s\ngtk-icon-theme-name=Papirus-Dark\ngtk-font-name=Inter 10\ngtk-application-prefer-dark-theme=true\n' "$GTK" > /etc/gtk-3.0/settings.ini
+cp /etc/gtk-3.0/settings.ini /etc/gtk-4.0/settings.ini
 
 # --- Wallpaper default for anything using Debian's alternative ---
 update-alternatives --install /usr/share/images/desktop-base/desktop-background desktop-background /usr/share/backgrounds/shepherdos/default.png 100 || true
@@ -48,12 +53,14 @@ if [ -d /etc/calamares/branding/debian ]; then
   B=/etc/calamares/branding/shepherdos/branding.desc
   sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
   sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
-  sed -i -E 's/^( *version:).*/\1             0.4/; s/^( *shortVersion:).*/\1        0.4/' $B
-  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.4 (Leviticus)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.4/' $B
+  sed -i -E 's/^( *version:).*/\1             0.5/; s/^( *shortVersion:).*/\1        0.5/' $B
+  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.5 (Numbers)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.5/' $B
   sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
   sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
   sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B
   sed -i -E 's/^slideshow:.*/slideshow:          "show.qml"/' $B
+  # installer sidebar in the ShepherdSyncs colors
+  sed -i -E 's/^( *sidebarBackground:).*/\1 "#071920"/; s/^( *sidebarText:).*/\1 "#D1D5D9"/; s/^( *sidebarTextSelect:).*/\1 "#071920"/; s/^( *sidebarTextCurrent:).*/\1 "#071920"/; s/^( *sidebarBackgroundCurrent:).*/\1 "#2FA4B5"/; s/^( *sidebarTextHighlight:).*/\1 "#071920"/; s/^( *sidebarBackgroundSelect:).*/\1 "#2FA4B5"/' $B
   sed -i -E 's/^branding:.*/branding: shepherdos/' /etc/calamares/settings.conf
 fi
 rm -rf /etc/calamares/branding/shepherdos-assets

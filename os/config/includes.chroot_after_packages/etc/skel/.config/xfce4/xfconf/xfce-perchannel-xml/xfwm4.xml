@@ -4,7 +4,7 @@
     <property name="theme" type="string" value="@XFWM_THEME@"/>
     <property name="button_layout" type="string" value="CHM|"/>
     <property name="title_alignment" type="string" value="center"/>
-    <property name="title_font" type="string" value="Inter Semi-Bold 10"/>
+    <property name="title_font" type="string" value="Montserrat SemiBold 10"/>
     <property name="use_compositing" type="bool" value="true"/>
     <property name="placement_mode" type="string" value="center"/>
     <property name="show_dock_shadow" type="bool" value="false"/>

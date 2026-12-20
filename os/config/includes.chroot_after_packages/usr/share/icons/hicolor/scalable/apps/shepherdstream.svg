@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1f2b"/><stop offset="1" stop-color="#2a0d14"/></linearGradient></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B2A33"/><stop offset="1" stop-color="#071920"/></linearGradient>
+<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2FA4B5"/><stop offset="1" stop-color="#1F7A8C"/></linearGradient></defs>
 <rect width="256" height="256" rx="56" fill="url(#g)"/>
-<rect x="44" y="82" width="124" height="92" rx="18" fill="#f6d58a"/><path d="M168 112l44-24v80l-44-24z" fill="#f6d58a"/>
-<circle cx="106" cy="128" r="26" fill="#2a0d14"/><circle cx="106" cy="128" r="12" fill="#f6d58a" opacity=".6"/>
-<circle cx="196" cy="60" r="16" fill="#ff4d4d"/></svg>
+<rect x="44" y="82" width="124" height="92" rx="18" fill="url(#c)"/><path d="M168 112l44-24v80l-44-24z" fill="url(#c)"/>
+<circle cx="106" cy="128" r="26" fill="#071920"/><circle cx="106" cy="128" r="12" fill="#38C6D7" opacity=".8"/>
+<circle cx="196" cy="60" r="16" fill="#e5383b"/></svg>

@@ -21,30 +21,42 @@ APP = "ShepherdPresents"
 THUMB = QSize(256, 144)
 
 STYLE = """
-QMainWindow, QDialog { background: #f4f5f8; }
-QToolBar { background: #ffffff; border: 0; border-bottom: 1px solid #dfe3ea; spacing: 6px; padding: 6px 10px; }
-QToolBar QToolButton { padding: 6px 12px; border-radius: 8px; font-weight: 500; }
-QToolBar QToolButton:hover { background: #eef1f6; }
-QToolBar QToolButton:checked { background: #1c3358; color: white; }
-QToolButton#danger:checked { background: #b3261e; color: white; }
-QLabel#panelTitle { font-weight: 700; font-size: 13px; color: #1a2333; padding: 2px 2px 6px 2px; }
-QLabel#hint { color: #6b7488; }
+* { color: #D1D5D9; }
+QMainWindow, QDialog, QWidget { background: #071920; }
+QToolBar { background: #0B2A33; border: 0; border-bottom: 1px solid #12404b; spacing: 6px; padding: 6px 10px; }
+QToolBar QWidget { background: transparent; }
+QToolBar QToolButton { background: transparent; padding: 6px 12px; border-radius: 8px; font-weight: 500; color: #D1D5D9; }
+QToolBar QToolButton:hover { background: #12404b; }
+QToolBar QToolButton:checked { background: #2FA4B5; color: #071920; }
+QToolButton#danger:checked { background: #e5383b; color: white; }
+QLabel { background: transparent; }
+QLabel#panelTitle { font-family: Montserrat; font-weight: 700; font-size: 13px; color: #ffffff; padding: 2px 2px 6px 2px; }
+QLabel#hint { color: #9DA7AC; }
 QListWidget, QPlainTextEdit, QLineEdit, QTableWidget {
-  background: white; border: 1px solid #dfe3ea; border-radius: 8px; padding: 4px; }
+  background: #0B2A33; border: 1px solid #12404b; border-radius: 8px; padding: 4px; color: #D1D5D9;
+  selection-background-color: #1F7A8C; selection-color: #ffffff; }
+QComboBox, QSpinBox, QDateEdit, QFontComboBox { background: #0B2A33; border: 1px solid #12404b; border-radius: 6px; padding: 4px 8px; color: #D1D5D9; }
+QComboBox QAbstractItemView { background: #0B2A33; color: #D1D5D9; selection-background-color: #1F7A8C; }
 QListWidget::item { padding: 6px; border-radius: 6px; }
-QListWidget::item:selected { background: #dce6f5; color: #0e1b33; }
+QListWidget::item:selected { background: #145B66; color: #ffffff; }
 QListWidget#slides::item { padding: 4px; margin: 4px; border: 2px solid transparent; border-radius: 8px; }
-QListWidget#slides::item:selected { background: transparent; border: 2px solid #2b4f86; }
-QPushButton { background: white; border: 1px solid #cfd5df; border-radius: 8px; padding: 6px 12px; }
-QPushButton:hover { background: #f0f3f8; }
-QPushButton#primary { background: #1c3358; color: white; border-color: #1c3358; font-weight: 600; }
-QPushButton#primary:hover { background: #2b4f86; }
+QListWidget#slides::item:selected { background: transparent; border: 2px solid #38C6D7; }
+QPushButton { background: #0B2A33; border: 1px solid #1d4f5a; border-radius: 8px; padding: 6px 12px; color: #D1D5D9; }
+QPushButton:hover { background: #12404b; }
+QPushButton#primary { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1F7A8C, stop:1 #2FA4B5); color: white; border: 0; font-weight: 600; }
+QPushButton#primary:hover { background: #2FA4B5; }
+QCheckBox { background: transparent; }
 QTabWidget::pane { border: 0; }
-QTabBar::tab { padding: 7px 14px; border: 0; color: #56627a; font-weight: 500; }
-QTabBar::tab:selected { color: #0e1b33; border-bottom: 2px solid #c9952e; }
-QFrame#card { background: white; border: 1px solid #dfe3ea; border-radius: 12px; }
-QLabel#liveTag { background: #b3261e; color: white; border-radius: 4px; padding: 1px 8px; font-weight: 700; }
-QLabel#nextTag { background: #56627a; color: white; border-radius: 4px; padding: 1px 8px; font-weight: 700; }
+QTabBar::tab { padding: 7px 14px; border: 0; color: #9DA7AC; font-weight: 500; background: transparent; }
+QTabBar::tab:selected { color: #ffffff; border-bottom: 2px solid #D4A843; }
+QHeaderView::section { background: #0B2A33; color: #9DA7AC; border: 0; padding: 4px; }
+QSplitter::handle { background: #0B2A33; }
+QStatusBar { background: #0B2A33; color: #9DA7AC; }
+QScrollBar:vertical { background: #071920; width: 10px; } QScrollBar::handle:vertical { background: #145B66; border-radius: 5px; min-height: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
+QFrame#card { background: #0B2A33; border: 1px solid #12404b; border-radius: 12px; }
+QLabel#liveTag { background: #e5383b; color: white; border-radius: 4px; padding: 1px 8px; font-weight: 700; }
+QLabel#nextTag { background: #145B66; color: white; border-radius: 4px; padding: 1px 8px; font-weight: 700; }
 """
 
 
@@ -62,7 +74,7 @@ def thumb(ctx, slide, size=THUMB):
 
 def media_thumb(path, size=QSize(160, 90)):
     img = render.load_image(path)
-    pm = QPixmap(size); pm.fill(QColor("#1c3358"))
+    pm = QPixmap(size); pm.fill(QColor("#0B2A33"))
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     render.draw_cover(p, img, QRectF(0, 0, size.width(), size.height()))
@@ -654,7 +666,7 @@ class Main(QMainWindow):
             mark = "●  " if k == self.live["item"] else ""
             li = QListWidgetItem(f"{mark}{it.title(self.ctx)}\n{it.subtitle()}"); li.setData(Qt.ItemDataRole.UserRole, k)
             if k == self.live["item"]:
-                li.setForeground(QColor("#b3261e"))
+                li.setForeground(QColor("#38C6D7"))
             self.svc_list.addItem(li)
         self.svc_list.blockSignals(False)
         self.svc_name.setText(self.service.name)

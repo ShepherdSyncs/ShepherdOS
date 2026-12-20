@@ -14,15 +14,20 @@ ORDER = ["Wi-Fi", "Wired network", "Graphics", "Sound", "Bluetooth", "Camera", "
          "Keyboard and mouse", "Card reader", "Thunderbolt", "USB", "Wireless", "Network or other", "Other"]
 
 STYLE = """
-QWidget#root { background: #f4f5f8; }
-QFrame#card { background: white; border: 1px solid #dfe3ea; border-radius: 12px; }
-QFrame#warn { background: #fff7e6; border: 1px solid #f2c46d; border-radius: 12px; }
-QLabel#h1 { font-size: 20px; font-weight: 700; color: #0e1b33; }
-QLabel#h2 { font-size: 14px; font-weight: 700; color: #0e1b33; }
-QLabel#muted { color: #56627a; }
-QPushButton { background: white; border: 1px solid #cfd5df; border-radius: 8px; padding: 7px 14px; }
-QPushButton#primary { background: #1c3358; color: white; border-color: #1c3358; font-weight: 600; }
-QPlainTextEdit { background: #0e1b33; color: #dfe6f2; border-radius: 8px; font-family: monospace; }
+QWidget#root { background: #071920; }
+QWidget { color: #D1D5D9; }
+QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
+QFrame#card { background: #0B2A33; border: 1px solid #12404b; border-radius: 12px; }
+QFrame#warn { background: #2a2410; border: 1px solid #D4A843; border-radius: 12px; }
+QLabel { background: transparent; }
+QLabel#h1 { font-family: Montserrat; font-size: 20px; font-weight: 700; color: #ffffff; }
+QLabel#h2 { font-family: Montserrat; font-size: 14px; font-weight: 700; color: #ffffff; }
+QLabel#muted { color: #9DA7AC; }
+QPushButton { background: #0B2A33; border: 1px solid #1d4f5a; border-radius: 8px; padding: 7px 14px; color: #D1D5D9; }
+QPushButton:hover { background: #12404b; }
+QPushButton#primary { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1F7A8C, stop:1 #2FA4B5); color: white; border: 0; font-weight: 600; }
+QPlainTextEdit { background: #050f14; color: #D1D5D9; border: 1px solid #12404b; border-radius: 8px; font-family: monospace; }
+QScrollBar:vertical { background: #071920; width: 10px; } QScrollBar::handle:vertical { background: #145B66; border-radius: 5px; min-height: 24px; }
 """
 
 
@@ -77,7 +82,7 @@ class Drivers(QWidget):
             h = QLabel(cat); h.setObjectName("h2"); cl.addWidget(h)
             for d in groups[cat]:
                 row = QHBoxLayout()
-                mark = QLabel("✔" if d["ok"] else "⚠"); mark.setStyleSheet(f"color: {'#2f6b4f' if d['ok'] else '#b3261e'}; font-size: 16px;")
+                mark = QLabel("✔" if d["ok"] else "⚠"); mark.setStyleSheet(f"color: {'#38C6D7' if d['ok'] else '#D4A843'}; font-size: 16px;")
                 mark.setFixedWidth(22); row.addWidget(mark)
                 name = QLabel(d["name"]); name.setWordWrap(True); row.addWidget(name, 1)
                 st = QLabel(f"Working ({d['driver']})" if d["ok"] else "No driver"); st.setObjectName("muted"); row.addWidget(st)
