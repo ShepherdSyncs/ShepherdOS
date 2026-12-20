@@ -10,9 +10,9 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 
 | | |
 |---|---|
-| Version | 0.4 "Leviticus" (early preview) |
-| File | ShepherdOS-0.4.iso (2.1 GB) |
-| SHA-256 | [ShepherdOS-0.4.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.4/ShepherdOS-0.4.iso.sha256) |
+| Version | 0.5 "Numbers" (early preview) |
+| File | ShepherdOS-0.5.iso (2.1 GB) |
+| SHA-256 | [ShepherdOS-0.5.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5/ShepherdOS-0.5.iso.sha256) |
 | Needs | 64-bit PC, 4 GB memory, 20 GB disk |
 
 ## What's in this repository
@@ -21,7 +21,8 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 - `os/`: the live-build configuration that produces the ISO (`sudo ./os/build.sh`). GitHub Actions builds it and attaches it to a Release whenever a `v*` tag is pushed
 - `apps/shepherdsyncs/`: the built-in ShepherdSyncs desktop app (Python + Qt WebEngine)
 - `cam/`: ShepherdStream Camera, the phone camera web app at cam.shepherdsyncs.com (deployed by Vercel)
-- `branding/`: logo and wallpaper source art
+- `branding/`: logo, wallpaper and icon source art, and `colors.md`: the ShepherdSyncs color scheme ShepherdOS uses
+- `tools/`: rebuild the themes (`make-gtk-themes.py`) and brand images (`make-brand-assets.sh`)
 
 ## ShepherdPresents
 
@@ -51,3 +52,7 @@ Livestream studio built into ShepherdOS (new in 0.4):
 - Chromium is the built-in browser; "Install Google Chrome" adds Google's repository and installs Chrome
 - Drivers & Hardware: hardware is checked at every boot for missing drivers and firmware (including NVIDIA and Broadcom Wi-Fi) with one-click installs
 - NetworkManager runs wired and Wi-Fi connections from boot
+
+## Colors (0.5)
+
+ShepherdOS uses the ShepherdSyncs color scheme throughout: the desktop theme (ShepherdOS-Dark, with a ShepherdOS-Light option in Appearance), boot screens, login, installer, dock, and every built-in app. See `branding/colors.md`.

@@ -35,6 +35,18 @@ mkdir -p /etc/gtk-3.0 /etc/gtk-4.0
 printf '[Settings]\ngtk-theme-name=%s\ngtk-icon-theme-name=Papirus-Dark\ngtk-font-name=Inter 10\ngtk-application-prefer-dark-theme=true\n' "$GTK" > /etc/gtk-3.0/settings.ini
 cp /etc/gtk-3.0/settings.ini /etc/gtk-4.0/settings.ini
 
+# --- Teal folder icons (Papirus ships every folder color; point the defaults at teal) ---
+for d in /usr/share/icons/Papirus/*/places; do
+  [ -d "$d" ] || continue
+  for f in "$d"/folder-teal*.svg "$d"/user-teal-*.svg; do
+    [ -e "$f" ] || continue
+    b=$(basename "$f"); t=$(echo "$b" | sed 's/-teal//')
+    ln -sf "$b" "$d/$t"
+  done
+done
+gtk-update-icon-cache -f /usr/share/icons/Papirus >/dev/null 2>&1 || true
+gtk-update-icon-cache -f /usr/share/icons/Papirus-Dark >/dev/null 2>&1 || true
+
 # --- Wallpaper default for anything using Debian's alternative ---
 update-alternatives --install /usr/share/images/desktop-base/desktop-background desktop-background /usr/share/backgrounds/shepherdos/default.png 100 || true
 update-alternatives --set desktop-background /usr/share/backgrounds/shepherdos/default.png || true

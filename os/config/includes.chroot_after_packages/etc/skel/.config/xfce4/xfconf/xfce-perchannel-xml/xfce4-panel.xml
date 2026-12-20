@@ -18,7 +18,7 @@
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/>
         <value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/>
-        <value type="int" value="7"/><value type="int" value="8"/>
+        <value type="int" value="7"/><value type="int" value="9"/><value type="int" value="8"/>
       </property>
     </property>
   </property>
@@ -40,6 +40,10 @@
       <property name="digital-layout" type="uint" value="3"/>
       <property name="digital-time-format" type="string" value="%a %b %-d  %-I:%M %p"/>
       <property name="digital-time-font" type="string" value="Inter Medium 10"/>
+    </property>
+    <property name="plugin-9" type="string" value="separator">
+      <property name="expand" type="bool" value="false"/>
+      <property name="style" type="uint" value="0"/>
     </property>
     <property name="plugin-8" type="string" value="actions">
       <property name="appearance" type="uint" value="1"/>
