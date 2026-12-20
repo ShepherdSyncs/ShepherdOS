@@ -90,6 +90,17 @@ p{margin:0}
 .presents ul{list-style:none;margin:0;padding:0;display:grid;gap:26px}
 .presents li h3{color:#fff;margin-bottom:6px}
 .presents li p{color:#bcd4c6;max-width:48ch}
+.stream{background:#1d0d12;color:#f3e9e6;padding:100px 0}
+.stream .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:64px;align-items:center}
+.stream .status{display:inline-block;font-size:.85rem;font-weight:600;color:#1d0d12;background:var(--gold);padding:5px 12px;border-radius:999px;margin-bottom:22px}
+.stream h2{color:#fff}
+.stream .lede{margin-top:18px;color:#d6bfc2;max-width:46ch}
+.stream ul{list-style:none;margin:34px 0 0;padding:0;display:grid;gap:24px}
+.stream li h3{color:#fff;margin-bottom:6px}
+.stream li p{color:#d6bfc2;max-width:52ch}
+.phone-shot{margin:0;border-radius:22px;overflow:hidden;border:6px solid #000;box-shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+.stream .stream-cap{color:#d6bfc2}
+@media (max-width:900px){.stream .grid{grid-template-columns:1fr;gap:40px}}
 .sp-shot{margin:64px 0 0}
 .sp-shot img{border-radius:12px;box-shadow:0 30px 80px -30px rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.08);width:100%;height:auto}
 .sp-shot figcaption{margin-top:14px;color:#bcd4c6;font-size:.95rem;max-width:60ch}
@@ -160,6 +171,7 @@ footer .right{margin-left:auto}
       <a href="#shepherdsyncs">ShepherdSyncs</a>
       <a href="#included">What's included</a>
       <a href="#presents">ShepherdPresents</a>
+      <a href="#stream">ShepherdStream</a>
       <a href="#questions">Questions</a>
     </nav>
     <a class="btn btn-gold" href="#download">Download</a>
@@ -179,7 +191,7 @@ footer .right{margin-left:auto}
     </div>
     <div class="wrap">
       <figure class="screen" style="margin-bottom:0">
-        <img src="img/desktop.jpg" width="1280" height="800" alt="The ShepherdOS desktop: a menu bar across the top, a dawn-over-green-hills wallpaper, and a dock of apps at the bottom including ShepherdSyncs, Firefox and LibreOffice.">
+        <img src="img/desktop.jpg" width="1280" height="800" alt="The ShepherdOS desktop: a menu bar across the top, a dawn-over-green-hills wallpaper, and a dock of apps at the bottom including ShepherdSyncs, ShepherdPresents and LibreOffice.">
       </figure>
     </div>
   </section>
@@ -194,7 +206,7 @@ footer .right{margin-left:auto}
           <li>Sign in once. ShepherdSyncs remembers you between restarts.</li>
           <li>Desktop notifications for messages, scheduling requests and approvals.</li>
           <li>Reports and exports save straight to your Downloads folder.</li>
-          <li>Links to outside sites open in Firefox, so ShepherdSyncs stays focused on your church.</li>
+          <li>Links to outside sites open in the web browser, so ShepherdSyncs stays focused on your church.</li>
         </ul>
         <p class="note">Don't have ShepherdSyncs yet? Small churches can start on the free plan at <a href="https://shepherdsyncs.com">shepherdsyncs.com</a>.</p>
       </div>
@@ -209,7 +221,10 @@ footer .right{margin-left:auto}
       <h2 class="intro">Everything the church office needs, already installed.</h2>
       <dl>
         <div><dt>A desktop that feels familiar</dt><dd>A menu bar across the top, a dock at the bottom and window buttons where Mac users expect them. Volunteers can sit down and get to work.</dd></div>
-        <div><dt>Office apps for bulletins and budgets</dt><dd>LibreOffice opens and saves Word, Excel and PowerPoint files. Firefox for the web, VLC for any video or audio file.</dd></div>
+        <div><dt>Office apps for bulletins and budgets</dt><dd>LibreOffice opens and saves Word, Excel and PowerPoint files, and VLC plays any video or audio file.</dd></div>
+        <div><dt>A browser that works like Chrome</dt><dd>Chromium, the open-source browser Google Chrome is built on, comes built in, so Chrome websites and extensions work. Want Google's own Chrome? One click installs it straight from Google.</dd></div>
+        <div><dt>Online from the moment it starts</dt><dd>Plug in a network cable and you're connected. Wi-Fi turns on at startup, and ShepherdOS remembers your network after you pick it once.</dd></div>
+        <div><dt>Drivers checked for you</dt><dd>Every time the computer starts, ShepherdOS checks for hardware that's missing a driver or firmware, tells you, and installs the fix with one click.</dd></div>
         <div><dt>An App Store for everything else</dt><dd>Install more free apps and apply security updates from one place, without hunting for downloads.</dd></div>
         <div><dt>Works on the computers you already have</dt><dd>ShepherdOS runs well on 4 GB of memory, so the older PCs in the office or the sound booth get a second life.</dd></div>
         <div><dt>No ads and no tracking</dt><dd>Nothing in ShepherdOS collects your data. Your church's files stay on your church's computers.</dd></div>
@@ -245,20 +260,43 @@ footer .right{margin-left:auto}
     </div>
   </section>
 
+  <section class="stream" id="stream">
+    <div class="wrap grid">
+      <div>
+        <span class="status">New in ShepherdOS 0.4</span>
+        <h2>ShepherdStream: livestream with the phones you already have.</h2>
+        <p class="lede">Turn the phones in your church into cameras and stream the service to YouTube, Facebook or any streaming service, right from ShepherdOS. No camera budget, no extra software.</p>
+        <ul>
+          <li><h3>Phones become cameras</h3><p>Open cam.shepherdsyncs.com on any iPhone or Android phone, scan the code on the studio screen, and the camera appears in ShepherdStream. Add it to the home screen to keep it like an app. A red frame on the phone shows when it's on air.</p></li>
+          <li><h3>Switch like a broadcaster</h3><p>Preview the next shot, then cut or fade to it. Add a name and sermon title along the bottom, your logo in the corner, and a "service starting soon" card before you begin.</p></li>
+          <li><h3>Stream and record at once</h3><p>Go live on YouTube, Facebook and another service at the same time, and save a recording of the whole service on the computer.</p></li>
+          <li><h3>Works with ShepherdPresents</h3><p>Add the ShepherdPresents screen as a source to show lyrics and scripture on the stream. Bring in sound from your soundboard through any USB audio interface.</p></li>
+        </ul>
+      </div>
+      <figure class="phone-shot"><img src="img/shepherdstream-phone.jpg" width="844" height="390" loading="lazy" alt="A phone in landscape showing its camera picture with a red on-air frame and the label Center camera."></figure>
+    </div>
+    <div class="wrap">
+      <figure class="sp-shot">
+        <img src="img/shepherdstream.jpg" width="1600" height="960" loading="lazy" alt="ShepherdStream: preview and program monitors, a phone camera on program with a lower third reading Pastor Jane Smith, and panels for lower third, logo, title card, audio and outputs.">
+        <figcaption class="stream-cap">The ShepherdStream studio. Phones connect over your church Wi-Fi, and the video goes straight to the computer.</figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section class="download" id="download">
     <div class="wrap">
       <div class="dl-panel">
         <div>
           <h2>Download ShepherdOS</h2>
-          <p class="ver">Version 0.3 “Exodus”, an early preview release with ShepherdPresents.</p>
+          <p class="ver">Version 0.4 “Leviticus”, an early preview release with ShepherdPresents and ShepherdStream.</p>
           <div class="specs">
-            <span><b>File</b> ShepherdOS-0.3.iso (2.1 GB)</span>
+            <span><b>File</b> ShepherdOS-0.4.iso (2.1 GB)</span>
             <span><b>Needs</b> 64-bit PC, 4 GB memory, 20 GB disk</span>
           </div>
-          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.3/ShepherdOS-0.3.iso.sha256">SHA-256 checksum</a>.</p>
+          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.4/ShepherdOS-0.4.iso.sha256">SHA-256 checksum</a>.</p>
         </div>
         <div class="dl-side">
-          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.3/ShepherdOS-0.3.iso">Download the ISO</a>
+          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.4/ShepherdOS-0.4.iso">Download the ISO</a>
           <p class="fine">Free. No account needed.</p>
         </div>
       </div>

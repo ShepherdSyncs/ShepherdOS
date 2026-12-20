@@ -10,9 +10,9 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 
 | | |
 |---|---|
-| Version | 0.3 "Exodus" (early preview) |
-| File | ShepherdOS-0.3.iso (2.1 GB) |
-| SHA-256 | [ShepherdOS-0.3.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.3/ShepherdOS-0.3.iso.sha256) |
+| Version | 0.4 "Leviticus" (early preview) |
+| File | ShepherdOS-0.4.iso (2.1 GB) |
+| SHA-256 | [ShepherdOS-0.4.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.4/ShepherdOS-0.4.iso.sha256) |
 | Needs | 64-bit PC, 4 GB memory, 20 GB disk |
 
 ## What's in this repository
@@ -20,6 +20,7 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 - `site/`: the website at shepherdos.shepherdsyncs.com (static HTML, deployed by Vercel)
 - `os/`: the live-build configuration that produces the ISO (`sudo ./os/build.sh`). GitHub Actions builds it and attaches it to a Release whenever a `v*` tag is pushed
 - `apps/shepherdsyncs/`: the built-in ShepherdSyncs desktop app (Python + Qt WebEngine)
+- `cam/`: ShepherdStream Camera, the phone camera web app at cam.shepherdsyncs.com (deployed by Vercel)
 - `branding/`: logo and wallpaper source art
 
 ## ShepherdPresents
@@ -35,3 +36,18 @@ Worship presentation software built into ShepherdOS (new in 0.3):
 Source: `os/config/includes.chroot_after_packages/usr/lib/shepherdpresents/` (Python + Qt 6). Data: `.../usr/share/shepherdpresents/`.
 
 Questions: info@shepherdsyncs.com
+
+## ShepherdStream
+
+Livestream studio built into ShepherdOS (new in 0.4):
+
+- Phones become cameras through the ShepherdStream Camera web app (`cam/`, at cam.shepherdsyncs.com). Phones and studio find each other through a Supabase Realtime channel (project "ShepherdStream"); video goes directly over WebRTC on the local network.
+- Preview/program switching with cuts and fades, lower thirds, logo, title card, USB cameras and window capture (e.g. the ShepherdPresents output), audio mixer with USB audio inputs and phone mics
+- Streams to YouTube, Facebook and any RTMP server at once (FFmpeg, H.264/AAC), and records to `~/Videos/ShepherdStream`
+- Source: `os/config/includes.chroot_after_packages/usr/lib/shepherdstream/` (Python aiohttp server + studio page opened in Chromium)
+
+## Also in 0.4
+
+- Chromium is the built-in browser; "Install Google Chrome" adds Google's repository and installs Chrome
+- Drivers & Hardware: hardware is checked at every boot for missing drivers and firmware (including NVIDIA and Broadcom Wi-Fi) with one-click installs
+- NetworkManager runs wired and Wi-Fi connections from boot
