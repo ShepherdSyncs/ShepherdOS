@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Google Chrome
+Comment=Download and install Google Chrome from Google
+Exec=shepherdos-get-chrome
+Icon=web-browser
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=chrome;google;browser;

@@ -1,0 +1,51 @@
+#!/bin/bash
+# ShepherdOS driver installer, run through pkexec by the Drivers app.
+#   driver-install firmware            download firmware that failed to load
+#   driver-install packages PKG...     install driver packages
+set -e
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+
+ensure_sources() {
+  # Drivers and firmware live in Debian's contrib, non-free and non-free-firmware areas.
+  if ! grep -rqs "non-free-firmware" /etc/apt/sources.list /etc/apt/sources.list.d/ || \
+     ! grep -rqsE "(^|[[:space:]])non-free([[:space:]]|$)" /etc/apt/sources.list /etc/apt/sources.list.d/; then
+    echo "Adding Debian's driver and firmware sources…"
+    cat > /etc/apt/sources.list.d/shepherdos-drivers.sources <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://deb.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+  fi
+}
+
+case "$1" in
+  firmware)
+    ensure_sources
+    echo "Checking for updates…"; apt-get update -q
+    echo "Looking up the missing firmware…"
+    isenkram-autoinstall-firmware || true
+    ;;
+  packages)
+    shift
+    for p in "$@"; do
+      [[ "$p" =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || { echo "Not a package name: $p" >&2; exit 2; }
+    done
+    ensure_sources
+    echo "Checking for updates…"; apt-get update -q
+    echo "Installing: $*"
+    apt-get install -y -q "$@"
+    ;;
+  *)
+    echo "usage: driver-install firmware | packages PKG..." >&2; exit 2 ;;
+esac
+echo "Checking your hardware again…"
+/usr/libexec/shepherdos/driver-scan || true
+echo "Done."

@@ -1,0 +1,13 @@
+[Unit]
+Description=ShepherdOS: check hardware for missing drivers and firmware
+After=systemd-udev-settle.service NetworkManager.service
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/libexec/shepherdos/driver-scan
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

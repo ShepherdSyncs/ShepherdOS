@@ -1,0 +1,51 @@
+#!/usr/bin/python3
+"""Install Google Chrome on ShepherdOS (downloads it from Google)."""
+import os, shutil, subprocess, sys
+from PyQt6.QtCore import QProcess
+from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtWidgets import QApplication, QLabel, QPlainTextEdit, QPushButton, QHBoxLayout, QVBoxLayout, QWidget
+
+class W(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Install Google Chrome"); self.setWindowIcon(QIcon.fromTheme("google-chrome", QIcon.fromTheme("web-browser")))
+        self.resize(560, 360)
+        v = QVBoxLayout(self); v.setContentsMargins(22, 20, 22, 20)
+        t = QLabel("Google Chrome"); t.setStyleSheet("font-size: 20px; font-weight: 700;"); v.addWidget(t)
+        self.msg = QLabel(); self.msg.setWordWrap(True); v.addWidget(self.msg)
+        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.hide(); v.addWidget(self.log, 1)
+        v.addStretch(1)
+        h = QHBoxLayout(); h.addStretch(1)
+        self.btn = QPushButton(); self.btn.setStyleSheet("background:#1c3358;color:white;border-radius:8px;padding:8px 18px;font-weight:600;")
+        self.btn.clicked.connect(self.go); h.addWidget(self.btn); v.addLayout(h)
+        self.refresh()
+
+    def installed(self):
+        return shutil.which("google-chrome") or shutil.which("google-chrome-stable")
+
+    def refresh(self):
+        if self.installed():
+            self.msg.setText("Google Chrome is installed. It updates itself along with the rest of ShepherdOS.")
+            self.btn.setText("Open Google Chrome")
+        else:
+            self.msg.setText("ShepherdOS comes with Chromium, the open-source browser Chrome is built on, so Chrome websites and "
+                             "Chrome Web Store extensions already work. If you want Google's own Chrome (with Google account sync), "
+                             "ShepherdOS can download and install it from Google. You need an internet connection.")
+            self.btn.setText("Install Google Chrome")
+
+    def go(self):
+        if self.installed():
+            subprocess.Popen(["google-chrome"]); self.close(); return
+        self.btn.setEnabled(False); self.log.show()
+        self.p = QProcess(self); self.p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.p.readyReadStandardOutput.connect(lambda: self.log.appendPlainText(bytes(self.p.readAllStandardOutput()).decode(errors="replace").rstrip()))
+        self.p.finished.connect(self.done); self.p.start("pkexec", ["/usr/libexec/shepherdos/install-chrome"])
+
+    def done(self, code, _):
+        self.btn.setEnabled(True)
+        if code != 0:
+            self.log.appendPlainText("Cancelled." if code in (126, 127) else "Couldn't install Chrome. Check the internet connection and try again.")
+        self.refresh()
+
+app = QApplication(sys.argv); f = QFont("Inter"); f.setPointSize(10); app.setFont(f)
+w = W(); w.show(); sys.exit(app.exec())

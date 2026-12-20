@@ -1,0 +1,12 @@
+[Unit]
+Description=ShepherdOS: turn on Wi-Fi and Bluetooth radios at boot
+Before=NetworkManager.service
+After=systemd-rfkill.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/sbin/rfkill unblock wifi
+ExecStart=-/usr/sbin/rfkill unblock bluetooth
+
+[Install]
+WantedBy=multi-user.target

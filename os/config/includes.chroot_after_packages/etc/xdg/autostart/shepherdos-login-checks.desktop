@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdOS checks
+Exec=/usr/libexec/shepherdos/login-checks
+OnlyShowIn=XFCE;
+NoDisplay=true

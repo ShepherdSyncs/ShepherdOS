@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs at each login: tells the user if they're offline or if drivers need attention.
+REPORT=/var/lib/shepherdos/drivers.json
+STATE="$HOME/.local/state/shepherdos"; mkdir -p "$STATE"
+
+# 1. Internet. Wired connections come up by themselves; Wi-Fi needs a network chosen once.
+sleep 25
+if [ "$(nmcli -t networking connectivity 2>/dev/null)" != "full" ]; then
+  if nmcli -t -f TYPE device 2>/dev/null | grep -qx wifi; then
+    notify-send -a ShepherdOS -i network-wireless "Connect to Wi-Fi" \
+      "Click the network icon in the top bar and choose your Wi-Fi network. ShepherdOS will connect to it automatically from then on."
+  else
+    notify-send -a ShepherdOS -i network-wired "No internet connection" \
+      "Plug in a network cable. If this computer has Wi-Fi that isn't showing up, open Drivers & Hardware."
+  fi
+fi
+
+# 2. Drivers. Wait for the boot-time check, then speak up once per new problem.
+for i in $(seq 1 24); do [ -f "$REPORT" ] && break; sleep 5; done
+[ -f "$REPORT" ] || exit 0
+eval "$(python3 - "$REPORT" <<'EOF'
+import json, sys, shlex
+r = json.load(open(sys.argv[1]))
+need = [s for s in r.get("suggestions", []) if not s.get("optional")]
+print("SIG=" + shlex.quote(r.get("signature", "")))
+print("N=%d" % (len(need) + len(r.get("problems", []))))
+EOF
+)"
+[ "$N" -gt 0 ] || exit 0
+[ "$(cat "$STATE/drivers-notified" 2>/dev/null)" = "$SIG" ] && exit 0
+echo "$SIG" > "$STATE/drivers-notified"
+act=$(notify-send -a ShepherdOS -i shepherdos-drivers -A open="Open Drivers & Hardware" \
+  "Some hardware needs a driver" "ShepherdOS found hardware that isn't fully working yet. It can usually fix this for you." 2>/dev/null)
+[ "$act" = "open" ] && exec shepherdos-drivers
+exit 0

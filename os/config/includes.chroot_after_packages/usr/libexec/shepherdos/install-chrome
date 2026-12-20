@@ -1,0 +1,23 @@
+#!/bin/bash
+# Installs Google Chrome from Google's own repository (keeps itself updated through the App Store / apt).
+set -e
+export DEBIAN_FRONTEND=noninteractive
+echo "Downloading Google's signing key…"
+install -d -m 755 /etc/apt/keyrings
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /etc/apt/keyrings/google-chrome.gpg
+chmod 644 /etc/apt/keyrings/google-chrome.gpg
+cat > /etc/apt/sources.list.d/google-chrome.sources <<'SRC'
+Types: deb
+URIs: https://dl.google.com/linux/chrome/deb/
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/google-chrome.gpg
+SRC
+echo "Checking for updates…"
+apt-get update -q -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/google-chrome.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+echo "Installing Google Chrome…"
+apt-get install -y -q google-chrome-stable
+# Google's package adds its own list file; keep only ours
+rm -f /etc/apt/sources.list.d/google-chrome.list
+echo "Done."

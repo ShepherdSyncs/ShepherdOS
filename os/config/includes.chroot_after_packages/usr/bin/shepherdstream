@@ -1,0 +1,4 @@
+#!/bin/sh
+# ShepherdStream: church livestream studio with phone cameras
+export PYTHONPATH=/usr/lib/shepherdstream${PYTHONPATH:+:$PYTHONPATH}
+exec python3 -m shepherdstream "$@"

@@ -1,0 +1,11 @@
+{
+  "ManagedBookmarks": [
+    {"toplevel_name": "ShepherdOS"},
+    {"name": "ShepherdSyncs", "url": "https://shepherdsyncs.com"},
+    {"name": "ShepherdOS", "url": "https://shepherdos.shepherdsyncs.com"},
+    {"name": "Phone camera for ShepherdStream", "url": "https://cam.shepherdsyncs.com"}
+  ],
+  "BookmarkBarEnabled": true,
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false
+}

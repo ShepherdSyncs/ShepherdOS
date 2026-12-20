@@ -51,7 +51,7 @@ spice-vdagent
 open-vm-tools-desktop
 qemu-guest-agent
 # Everyday apps
-firefox-esr
+chromium
 libreoffice-writer
 libreoffice-calc
 libreoffice-impress
@@ -84,3 +84,17 @@ firmware-intel-graphics
 dconf-cli
 python3-pyqt6.qtwebengine
 libnotify-bin
+# Drivers, networking at boot, polkit agent
+isenkram-cli
+nvidia-detect
+pciutils
+usbutils
+wireless-regdb
+wpasupplicant
+iw
+rfkill
+mate-polkit
+# ShepherdStream
+ffmpeg
+python3-aiohttp
+python3-qrcode

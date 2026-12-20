@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Drivers & Hardware
+Comment=See what hardware is working and install missing drivers
+Exec=shepherdos-drivers
+Icon=shepherdos-drivers
+Terminal=false
+Categories=Settings;HardwareSettings;System;
+Keywords=driver;drivers;firmware;nvidia;wifi;hardware;

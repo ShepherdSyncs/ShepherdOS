@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ShepherdOS</vendor>
+  <action id="com.shepherdsyncs.shepherdos.drivers">
+    <description>Install drivers and firmware</description>
+    <message>ShepherdOS needs your password to install drivers.</message>
+    <icon_name>shepherdos-logo</icon_name>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/shepherdos/driver-install</annotate>
+  </action>
+  <action id="com.shepherdsyncs.shepherdos.scan">
+    <description>Check hardware</description>
+    <message>ShepherdOS needs your password to check your hardware.</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/shepherdos/driver-scan</annotate>
+  </action>
+  <action id="com.shepherdsyncs.shepherdos.chrome">
+    <description>Install Google Chrome</description>
+    <message>ShepherdOS needs your password to install Google Chrome.</message>
+    <icon_name>google-chrome</icon_name>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/shepherdos/install-chrome</annotate>
+  </action>
+</policyconfig>

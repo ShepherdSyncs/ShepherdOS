@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdStream
+GenericName=Livestream Studio
+Comment=Livestream your service to YouTube and Facebook using phones as cameras
+Exec=shepherdstream
+Icon=shepherdstream
+Terminal=false
+Categories=AudioVideo;Video;Network;
+Keywords=livestream;stream;youtube;facebook;rtmp;camera;broadcast;record;church;
+StartupWMClass=ShepherdStream

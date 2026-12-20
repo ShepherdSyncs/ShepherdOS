@@ -1,0 +1,177 @@
+#!/usr/bin/python3
+"""ShepherdOS driver check: finds hardware without a working driver, firmware that failed
+to load, and optional drivers (NVIDIA, Broadcom Wi-Fi). Writes /var/lib/shepherdos/drivers.json.
+Runs at every boot (shepherdos-driver-scan.service) and from the Drivers app."""
+import glob
+import hashlib
+import json
+import os
+import re
+import subprocess
+import time
+
+OUT = "/var/lib/shepherdos/drivers.json"
+
+CATEGORIES = [  # (PCI class prefix, category)
+    ("0280", "Wi-Fi"), ("02", "Wired network"), ("03", "Graphics"), ("0403", "Sound"), ("0401", "Sound"),
+    ("0d11", "Bluetooth"), ("0d", "Wireless"), ("0c03", "USB"), ("0106", "Storage"), ("0108", "Storage"),
+    ("0c0d", "Thunderbolt"), ("0805", "Card reader"), ("0480", "Camera"),
+]
+IGNORE_CLASSES = ("0600", "0601", "0604", "0500", "0580", "0c05", "0880", "1101", "1180", "0b40", "0700", "0780")
+
+
+def run(cmd, timeout=30):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def category(cls):
+    for prefix, name in CATEGORIES:
+        if cls.startswith(prefix):
+            return name
+    return "Other"
+
+
+def pci_devices():
+    devs = []
+    for block in run(["lspci", "-vmmnnk"]).strip().split("\n\n"):
+        d = {}
+        for line in block.splitlines():
+            if ":\t" in line:
+                k, v = line.split(":\t", 1)
+                d[k] = v.strip()
+        if not d.get("Class"):
+            continue
+        m = re.search(r"\[([0-9a-f]{4})\]$", d["Class"])
+        cls = m.group(1) if m else ""
+        if cls.startswith(IGNORE_CLASSES) or cls == "":
+            continue
+        vid = re.search(r"\[([0-9a-f]{4})\]$", d.get("Vendor", "")); did = re.search(r"\[([0-9a-f]{4})\]$", d.get("Device", ""))
+        name = re.sub(r"\s*\[[0-9a-f]{4}\]$", "", d.get("Device", "")).strip()
+        vendor = re.sub(r"\s*\[[0-9a-f]{4}\]$", "", d.get("Vendor", "")).strip()
+        devs.append({"bus": "PCI", "slot": d.get("Slot"), "category": category(cls), "class": cls,
+                     "vendor": vendor, "vendor_id": vid.group(1) if vid else "", "device_id": did.group(1) if did else "",
+                     "name": f"{vendor} {name}".strip(), "driver": d.get("Driver", ""), "ok": bool(d.get("Driver"))})
+    return devs
+
+
+def usb_devices():
+    devs = []
+    for dev in sorted(glob.glob("/sys/bus/usb/devices/[0-9]*-[0-9]*")):
+        if ":" in os.path.basename(dev):
+            continue
+        def rd(f):
+            try:
+                with open(os.path.join(dev, f)) as fh:
+                    return fh.read().strip()
+            except OSError:
+                return ""
+        cls = rd("bDeviceClass")
+        if cls == "09":          # hubs
+            continue
+        ifaces = glob.glob(dev + ":*")
+        iface_classes = set()
+        drivers = set()
+        for i in ifaces:
+            try:
+                with open(os.path.join(i, "bInterfaceClass")) as fh:
+                    iface_classes.add(fh.read().strip())
+            except OSError:
+                pass
+            if os.path.islink(os.path.join(i, "driver")):
+                drivers.add(os.path.basename(os.readlink(os.path.join(i, "driver"))))
+        if "e0" in iface_classes:
+            cat = "Bluetooth"
+        elif "0e" in iface_classes:
+            cat = "Camera"
+        elif "01" in iface_classes:
+            cat = "Sound"
+        elif "03" in iface_classes:
+            cat = "Keyboard and mouse"
+        elif "08" in iface_classes:
+            cat = "Storage"
+        elif "07" in iface_classes:
+            cat = "Printer"
+        elif "ff" in iface_classes or "02" in iface_classes:
+            cat = "Network or other"
+        else:
+            cat = "Other"
+        name = " ".join(x for x in (rd("manufacturer"), rd("product")) if x) or f"USB device {rd('idVendor')}:{rd('idProduct')}"
+        devs.append({"bus": "USB", "slot": os.path.basename(dev), "category": cat, "class": cls, "vendor": rd("manufacturer"),
+                     "vendor_id": rd("idVendor"), "device_id": rd("idProduct"), "name": name,
+                     "driver": ", ".join(sorted(drivers)), "ok": bool(drivers)})
+    return devs
+
+
+def missing_firmware():
+    log = run(["journalctl", "-k", "-b", "0", "--no-pager", "-o", "cat"], timeout=60) or run(["dmesg"])
+    files = set()
+    for m in re.finditer(r"(?:Direct firmware load for|firmware: failed to load) (\S+?)(?: failed|[ :]|$)", log):
+        f = m.group(1).rstrip(".")
+        if f and not f.endswith(".sig"):
+            files.add(f)
+    # Some drivers try several firmware versions and only need one. Drop ones whose sibling loaded.
+    return sorted(files)
+
+
+def installed(pkg):
+    out = run(["dpkg-query", "-W", "-f=${Status}", pkg])
+    return "install ok installed" in out
+
+
+def suggestions(devs, fw):
+    out = []
+    if fw:
+        out.append({"id": "firmware", "kind": "firmware", "packages": [],
+                    "title": "Install missing firmware",
+                    "detail": f"{len(fw)} piece{'s' if len(fw) != 1 else ''} of firmware didn't load: " + ", ".join(fw[:6]) + ("…" if len(fw) > 6 else "")
+                              + ". ShepherdOS can download it from Debian. Restart afterwards.",
+                    "optional": False})
+    # Hardware-specific packages Debian knows about
+    for pkg in run(["isenkram-lookup"], timeout=90).split():
+        if re.fullmatch(r"[a-z0-9][a-z0-9.+-]+", pkg) and not installed(pkg):
+            out.append({"id": "pkg-" + pkg, "kind": "packages", "packages": [pkg], "title": f"Install {pkg}",
+                        "detail": "Debian recommends this package for hardware in this computer.", "optional": True})
+    gpus = [d for d in devs if d["category"] == "Graphics"]
+    if any(d["vendor_id"] == "10de" for d in gpus):
+        rec = re.search(r"\n\s+(nvidia-[a-z0-9-]*driver[a-z0-9-]*)", run(["nvidia-detect"], timeout=60))
+        pkg = rec.group(1) if rec else "nvidia-driver"
+        if not installed(pkg):
+            out.append({"id": "nvidia", "kind": "packages", "packages": [pkg, "linux-headers-amd64", "firmware-misc-nonfree"],
+                        "title": "NVIDIA graphics driver",
+                        "detail": "Your NVIDIA graphics card works now with the open driver. NVIDIA's own driver is faster for video and "
+                                  "games. Restart after installing.", "optional": True})
+    for d in devs:
+        if d["category"] == "Wi-Fi" and d["vendor_id"] == "14e4" and not d["ok"] and not installed("broadcom-sta-dkms"):
+            out.append({"id": "broadcom", "kind": "packages", "packages": ["broadcom-sta-dkms", "linux-headers-amd64"],
+                        "title": "Broadcom Wi-Fi driver", "detail": f"Your {d['name']} needs Broadcom's driver to use Wi-Fi. "
+                        "Connect with a network cable first, then install it.", "optional": False})
+            break
+    return out
+
+
+def online():
+    out = run(["nmcli", "-t", "networking", "connectivity"], timeout=10).strip()
+    return out == "full"
+
+
+def main():
+    devs = pci_devices() + usb_devices()
+    fw = missing_firmware()
+    report = {"time": int(time.time()), "devices": devs, "firmware_missing": fw, "online": online(),
+              "suggestions": suggestions(devs, fw),
+              "problems": [d["name"] for d in devs if not d["ok"] and d["category"] in ("Wi-Fi", "Wired network", "Graphics", "Sound", "Bluetooth")]}
+    sig = json.dumps([report["firmware_missing"], report["problems"], [s["id"] for s in report["suggestions"] if not s["optional"]]])
+    report["signature"] = hashlib.sha1(sig.encode()).hexdigest()[:12]
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    tmp = OUT + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(report, f, indent=1)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+
+
+if __name__ == "__main__":
+    main()

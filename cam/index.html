@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>ShepherdStream Camera</title>
+<meta name="description" content="Turn this phone into a camera for ShepherdStream on ShepherdOS.">
+<meta name="theme-color" content="#14080b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SS Camera">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="cam.css">
+</head>
+<body>
+  <!-- Join screen -->
+  <main id="join" class="screen">
+    <div class="brand"><img src="icons/icon.svg" alt=""><span>ShepherdStream <b>Camera</b></span></div>
+    <h1>Use this phone as a camera</h1>
+    <p class="lead">On the ShepherdOS computer, open ShepherdStream and click <b>Connect a phone</b>. Scan the code with your phone's camera, or type the code below.</p>
+    <form id="join-form" autocomplete="off">
+      <label>Studio code<input id="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" maxlength="12" required></label>
+      <label>Camera name<input id="name" maxlength="24" placeholder="Center camera"></label>
+      <div class="two">
+        <label>Lens<select id="facing"><option value="environment">Back</option><option value="user">Front (selfie)</option></select></label>
+        <label>Quality<select id="quality"><option value="1080">1080p</option><option value="720">720p</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="mic"> Send this phone's microphone too</label>
+      <button type="submit" id="go">Start camera</button>
+      <p class="err" id="join-err" role="alert"></p>
+    </form>
+    <p class="fine">Keep the phone plugged in and on the same Wi-Fi as the studio computer. Video goes straight to the studio over your network.</p>
+    <p class="fine install" id="install-tip"></p>
+  </main>
+
+  <!-- Camera screen -->
+  <main id="cam" class="screen hidden">
+    <video id="preview" playsinline muted autoplay></video>
+    <div id="tally" class="tally"></div>
+    <header class="bar">
+      <span id="status" class="pill">Connecting…</span>
+      <span id="label" class="name"></span>
+      <span id="onair" class="pill onair hidden">ON AIR</span>
+    </header>
+    <footer class="controls">
+      <button id="flip" aria-label="Switch lens">⟲ Lens</button>
+      <button id="torch" aria-label="Light" class="hidden">☀ Light</button>
+      <input id="zoom" type="range" min="1" max="1" step="0.1" value="1" class="hidden" aria-label="Zoom">
+      <button id="leave" class="danger">Stop</button>
+    </footer>
+    <p id="rotate" class="rotate">Turn the phone sideways for a wide picture.</p>
+  </main>
+
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script src="cam.js"></script>
+</body>
+</html>

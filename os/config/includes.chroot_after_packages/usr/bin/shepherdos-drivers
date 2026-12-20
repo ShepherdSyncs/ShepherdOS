@@ -1,0 +1,137 @@
+#!/usr/bin/python3
+"""Drivers & Hardware for ShepherdOS: shows what's working, what isn't, and installs drivers."""
+import json
+import os
+import sys
+
+from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QScrollArea,
+                             QVBoxLayout, QWidget)
+
+REPORT = "/var/lib/shepherdos/drivers.json"
+ORDER = ["Wi-Fi", "Wired network", "Graphics", "Sound", "Bluetooth", "Camera", "Storage", "Printer",
+         "Keyboard and mouse", "Card reader", "Thunderbolt", "USB", "Wireless", "Network or other", "Other"]
+
+STYLE = """
+QWidget#root { background: #f4f5f8; }
+QFrame#card { background: white; border: 1px solid #dfe3ea; border-radius: 12px; }
+QFrame#warn { background: #fff7e6; border: 1px solid #f2c46d; border-radius: 12px; }
+QLabel#h1 { font-size: 20px; font-weight: 700; color: #0e1b33; }
+QLabel#h2 { font-size: 14px; font-weight: 700; color: #0e1b33; }
+QLabel#muted { color: #56627a; }
+QPushButton { background: white; border: 1px solid #cfd5df; border-radius: 8px; padding: 7px 14px; }
+QPushButton#primary { background: #1c3358; color: white; border-color: #1c3358; font-weight: 600; }
+QPlainTextEdit { background: #0e1b33; color: #dfe6f2; border-radius: 8px; font-family: monospace; }
+"""
+
+
+class Drivers(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("root")
+        self.setWindowTitle("Drivers & Hardware")
+        self.setWindowIcon(QIcon.fromTheme("shepherdos-drivers", QIcon.fromTheme("preferences-system")))
+        self.resize(820, 720)
+        self.proc = None
+        lay = QVBoxLayout(self); lay.setContentsMargins(22, 20, 22, 20); lay.setSpacing(12)
+        top = QHBoxLayout()
+        t = QLabel("Drivers & Hardware"); t.setObjectName("h1"); top.addWidget(t); top.addStretch(1)
+        self.check_btn = QPushButton("Check again"); self.check_btn.clicked.connect(self.rescan); top.addWidget(self.check_btn)
+        lay.addLayout(top)
+        self.summary = QLabel(""); self.summary.setObjectName("muted"); self.summary.setWordWrap(True); lay.addWidget(self.summary)
+        self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        lay.addWidget(self.scroll, 1)
+        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(160); self.log.hide()
+        lay.addWidget(self.log)
+        self.load()
+
+    def load(self):
+        try:
+            with open(REPORT) as f:
+                r = json.load(f)
+        except (OSError, ValueError):
+            r = None
+        body = QWidget(); v = QVBoxLayout(body); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(12)
+        if not r:
+            self.summary.setText("Hardware hasn't been checked yet. Click Check again.")
+            v.addStretch(1); self.scroll.setWidget(body); return
+        sugg = r.get("suggestions", [])
+        needed = [s for s in sugg if not s.get("optional")]
+        problems = r.get("problems", [])
+        if not needed and not problems:
+            self.summary.setText("Everything that needs a driver has one. " +
+                                 (f"{len([s for s in sugg if s.get('optional')])} optional driver(s) below." if sugg else ""))
+        else:
+            self.summary.setText("Some hardware needs attention. Connect to the internet (a network cable works best), then install what's listed below.")
+        if not r.get("online"):
+            v.addWidget(self.note("Not connected to the internet", "Installing drivers downloads them from Debian. Plug in a network cable or "
+                                  "click the network icon in the top bar to join Wi-Fi, then click Check again."))
+        for s in sugg:
+            v.addWidget(self.suggestion(s))
+        groups = {}
+        for d in r.get("devices", []):
+            groups.setdefault(d["category"], []).append(d)
+        for cat in sorted(groups, key=lambda c: ORDER.index(c) if c in ORDER else 99):
+            card = QFrame(); card.setObjectName("card"); cl = QVBoxLayout(card); cl.setContentsMargins(16, 12, 16, 12)
+            h = QLabel(cat); h.setObjectName("h2"); cl.addWidget(h)
+            for d in groups[cat]:
+                row = QHBoxLayout()
+                mark = QLabel("✔" if d["ok"] else "⚠"); mark.setStyleSheet(f"color: {'#2f6b4f' if d['ok'] else '#b3261e'}; font-size: 16px;")
+                mark.setFixedWidth(22); row.addWidget(mark)
+                name = QLabel(d["name"]); name.setWordWrap(True); row.addWidget(name, 1)
+                st = QLabel(f"Working ({d['driver']})" if d["ok"] else "No driver"); st.setObjectName("muted"); row.addWidget(st)
+                cl.addLayout(row)
+            v.addWidget(card)
+        v.addStretch(1)
+        self.scroll.setWidget(body)
+
+    def note(self, title, text):
+        f = QFrame(); f.setObjectName("warn"); l = QVBoxLayout(f); l.setContentsMargins(16, 12, 16, 12)
+        a = QLabel(title); a.setObjectName("h2"); b = QLabel(text); b.setWordWrap(True)
+        l.addWidget(a); l.addWidget(b); return f
+
+    def suggestion(self, s):
+        f = QFrame(); f.setObjectName("card" if s.get("optional") else "warn")
+        l = QHBoxLayout(f); l.setContentsMargins(16, 12, 16, 12)
+        txt = QVBoxLayout()
+        a = QLabel(s["title"] + ("  (optional)" if s.get("optional") else "")); a.setObjectName("h2")
+        b = QLabel(s["detail"]); b.setWordWrap(True); b.setObjectName("muted")
+        txt.addWidget(a); txt.addWidget(b); l.addLayout(txt, 1)
+        btn = QPushButton("Install"); btn.setObjectName("primary")
+        args = ["firmware"] if s["kind"] == "firmware" else ["packages"] + s["packages"]
+        btn.clicked.connect(lambda: self.run(["/usr/libexec/shepherdos/driver-install"] + args))
+        l.addWidget(btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        return f
+
+    def rescan(self):
+        self.run(["/usr/libexec/shepherdos/driver-scan"])
+
+    def run(self, cmd):
+        if self.proc:
+            return
+        self.log.show(); self.log.appendPlainText("$ " + " ".join(os.path.basename(c) for c in cmd))
+        self.check_btn.setEnabled(False)
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(lambda: self.log.appendPlainText(bytes(self.proc.readAllStandardOutput()).decode(errors="replace").rstrip()))
+        self.proc.finished.connect(self.done)
+        self.proc.start("pkexec", cmd)
+
+    def done(self, code, _status):
+        self.log.appendPlainText("Finished." if code == 0 else
+                                 ("Cancelled." if code in (126, 127) else f"Something went wrong (code {code}). Check the internet connection and try again."))
+        self.proc = None; self.check_btn.setEnabled(True)
+        self.load()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("Drivers & Hardware"); app.setDesktopFileName("shepherdos-drivers")
+    app.setStyleSheet(STYLE); f = QFont("Inter"); f.setPointSize(10); app.setFont(f)
+    w = Drivers(); w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

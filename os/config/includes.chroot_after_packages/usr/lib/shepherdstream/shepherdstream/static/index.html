@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ShepherdStream</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/studio.css">
+<link rel="icon" href="data:,">
+<script>window.SS_TOKEN = "__TOKEN__";</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot"></span>ShepherdStream</div>
+  <button id="btn-connect" class="chip" title="Show the code phones use to join">
+    <span>Phone code</span><b id="code-chip">…</b>
+  </button>
+  <span id="net" class="hint">Connecting…</span>
+  <div class="spacer"></div>
+  <div id="live-pill" class="pill live hidden"><span class="rec-dot"></span>LIVE <span id="live-time">0:00:00</span></div>
+  <div id="rec-pill" class="pill rec hidden"><span class="rec-dot"></span>REC <span id="rec-time">0:00:00</span></div>
+  <button id="btn-record" class="btn">Record</button>
+  <button id="btn-live" class="btn btn-live">Go live</button>
+  <button id="btn-settings" class="btn ghost" title="Settings">Settings</button>
+</header>
+
+<main class="layout">
+  <section class="stage">
+    <div class="monitors">
+      <figure class="monitor">
+        <figcaption><span class="tag pv">PREVIEW</span><span id="pv-name"></span></figcaption>
+        <canvas id="preview" width="1280" height="720"></canvas>
+      </figure>
+      <div class="transitions">
+        <button id="btn-cut" class="btn" title="Cut (Space)">Cut</button>
+        <button id="btn-fade" class="btn primary" title="Fade (Enter)">Fade</button>
+        <label class="small">Fade <select id="fade-ms"><option value="300">0.3 s</option><option value="600" selected>0.6 s</option><option value="1000">1 s</option><option value="2000">2 s</option></select></label>
+      </div>
+      <figure class="monitor">
+        <figcaption><span class="tag pg">PROGRAM</span><span id="pg-name"></span></figcaption>
+        <canvas id="program" width="1280" height="720"></canvas>
+      </figure>
+    </div>
+
+    <div class="sources-head">
+      <h2>Cameras and sources</h2>
+      <span class="hint">Click to preview, double-click to cut to program. Keys 1–9 preview, Space cuts, Enter fades.</span>
+      <div class="spacer"></div>
+      <button id="btn-add-cam" class="btn small">+ USB camera</button>
+      <button id="btn-add-screen" class="btn small">+ Window or screen</button>
+    </div>
+    <div id="sources" class="sources"></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>Lower third</h2>
+      <input id="lt1" placeholder="Name, e.g. Pastor Jane Smith">
+      <input id="lt2" placeholder="Second line, e.g. Sermon: The Good Shepherd">
+      <div class="row"><button id="btn-lt" class="btn small primary">Show</button><span class="hint">L</span></div>
+    </section>
+    <section class="panel">
+      <h2>Logo</h2>
+      <div class="row"><button id="btn-logo" class="btn small">Show logo</button><span id="logo-hint" class="hint"></span></div>
+    </section>
+    <section class="panel">
+      <h2>Title card</h2>
+      <input id="title-text" placeholder="Our service will begin shortly">
+      <select id="title-bg"></select>
+      <span class="hint">Shows as the “Title card” source.</span>
+    </section>
+    <section class="panel">
+      <h2>Audio</h2>
+      <div id="mixer"></div>
+      <div class="row"><select id="audio-in"><option value="">Add computer audio input…</option></select></div>
+      <div class="meter master"><span id="master-meter"></span></div>
+    </section>
+    <section class="panel" id="outputs">
+      <h2>Outputs</h2>
+      <div id="out-stream" class="out"><b>Livestream</b><span class="hint" id="out-stream-text">Not live</span></div>
+      <div id="out-record" class="out"><b>Recording</b><span class="hint" id="out-record-text">Not recording</span></div>
+      <button id="btn-folder" class="btn small ghost">Open recordings folder</button>
+    </section>
+  </aside>
+</main>
+
+<!-- Phone code / QR -->
+<dialog id="dlg-connect">
+  <h2>Connect a phone camera</h2>
+  <div class="qr-wrap"><div id="qr"></div>
+    <ol>
+      <li>Join the phone to the <b>same Wi-Fi</b> as this computer.</li>
+      <li>Point the phone's camera at this code and tap the link.<br><span class="hint">Or go to <b id="cam-url"></b> and type the code.</span></li>
+      <li>Name the camera and tap <b>Start camera</b>. It appears under Cameras and sources.</li>
+    </ol>
+  </div>
+  <p class="big-code" id="big-code"></p>
+  <div class="row end"><button id="btn-newcode" class="btn ghost small">Make a new code</button><button class="btn primary" data-close>Done</button></div>
+</dialog>
+
+<!-- Settings -->
+<dialog id="dlg-settings">
+  <h2>Settings</h2>
+  <div class="settings">
+    <fieldset>
+      <legend>Where to stream</legend>
+      <label class="dest"><input type="checkbox" id="yt-on"> <b>YouTube</b>
+        <input id="yt-key" type="password" placeholder="Stream key from YouTube Studio → Go live" autocomplete="off"></label>
+      <label class="dest"><input type="checkbox" id="fb-on"> <b>Facebook</b>
+        <input id="fb-key" type="password" placeholder="Stream key from Facebook Live Producer" autocomplete="off"></label>
+      <label class="dest"><input type="checkbox" id="cu-on"> <b>Other (RTMP)</b>
+        <input id="cu-url" placeholder="Server URL, e.g. rtmp://live.example.com/app" autocomplete="off">
+        <input id="cu-key" type="password" placeholder="Stream key (if separate)" autocomplete="off"></label>
+      <label class="small"><input type="checkbox" id="show-keys"> Show stream keys</label>
+    </fieldset>
+    <fieldset>
+      <legend>Quality</legend>
+      <label>Resolution <select id="quality"><option value="720">720p (recommended for most church internet)</option><option value="1080">1080p (needs 8 Mbps upload)</option></select></label>
+      <label>Video bitrate <select id="kbps"><option value="3000">3 Mbps</option><option value="4500">4.5 Mbps</option><option value="6000">6 Mbps</option><option value="8000">8 Mbps</option></select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Church</legend>
+      <label>Church name <input id="church"></label>
+      <label>Logo <input type="file" id="logo-file" accept="image/png,image/jpeg,image/svg+xml,image/webp"></label>
+      <div class="row"><button id="btn-logo-remove" class="btn small ghost">Remove logo</button>
+        <label class="small">Corner <select id="logo-corner"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option></select></label></div>
+      <p class="hint">Recordings are saved in <span id="rec-dir"></span>.</p>
+    </fieldset>
+  </div>
+  <div class="row end"><button class="btn ghost" data-close>Cancel</button><button id="btn-save" class="btn primary">Save</button></div>
+</dialog>
+
+<!-- Confirm -->
+<dialog id="dlg-confirm">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="row end"><button class="btn ghost" data-close>Cancel</button><button id="confirm-ok" class="btn btn-live"></button></div>
+</dialog>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="/static/config.js"></script>
+<script src="/static/vendor/supabase.js"></script>
+<script src="/static/vendor/qrcode.js"></script>
+<script src="/static/studio.js"></script>
+</body>
+</html>
