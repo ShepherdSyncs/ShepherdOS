@@ -4,10 +4,10 @@ echo "I: Applying ShepherdOS branding"
 # --- OS identity (diverted so updates don't revert it) ---
 dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
 cat > /usr/lib/os-release <<'OS'
-PRETTY_NAME="ShepherdOS 0.5 (Numbers)"
+PRETTY_NAME="ShepherdOS 0.5.1 (Numbers)"
 NAME="ShepherdOS"
-VERSION_ID="0.5"
-VERSION="0.5 (Numbers)"
+VERSION_ID="0.5.1"
+VERSION="0.5.1 (Numbers)"
 VERSION_CODENAME=trixie
 ID=shepherdos
 ID_LIKE=debian
@@ -18,9 +18,9 @@ LOGO=shepherdos-logo
 OS
 ln -sf ../usr/lib/os-release /etc/os-release
 for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null; done
-printf 'ShepherdOS 0.5 "Numbers" \\n \\l\n\n' > /etc/issue
-echo 'ShepherdOS 0.5' > /etc/issue.net
-printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.5\nDISTRIB_CODENAME=numbers\nDISTRIB_DESCRIPTION="ShepherdOS 0.5 (Numbers)"\n' > /etc/lsb-release
+printf 'ShepherdOS 0.5.1 "Numbers" \\n \\l\n\n' > /etc/issue
+echo 'ShepherdOS 0.5.1' > /etc/issue.net
+printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.5.1\nDISTRIB_CODENAME=numbers\nDISTRIB_DESCRIPTION="ShepherdOS 0.5.1 (Numbers)"\n' > /etc/lsb-release
 
 # --- Themes: pick what the packages actually ship ---
 GTK=Adwaita; for t in ShepherdOS-Dark Orchis-Dark Orchis-Light; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
@@ -65,14 +65,21 @@ if [ -d /etc/calamares/branding/debian ]; then
   B=/etc/calamares/branding/shepherdos/branding.desc
   sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
   sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
-  sed -i -E 's/^( *version:).*/\1             0.5/; s/^( *shortVersion:).*/\1        0.5/' $B
-  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.5 (Numbers)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.5/' $B
+  sed -i -E 's/^( *version:).*/\1             0.5.1/; s/^( *shortVersion:).*/\1        0.5.1/' $B
+  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.5.1 (Numbers)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.5.1/' $B
   sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
   sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
   sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B
   sed -i -E 's/^slideshow:.*/slideshow:          "show.qml"/' $B
-  # installer sidebar in the ShepherdSyncs colors
-  sed -i -E 's/^( *sidebarBackground:).*/\1 "#071920"/; s/^( *sidebarText:).*/\1 "#D1D5D9"/; s/^( *sidebarTextSelect:).*/\1 "#071920"/; s/^( *sidebarTextCurrent:).*/\1 "#071920"/; s/^( *sidebarBackgroundCurrent:).*/\1 "#2FA4B5"/; s/^( *sidebarTextHighlight:).*/\1 "#071920"/; s/^( *sidebarBackgroundSelect:).*/\1 "#2FA4B5"/' $B
+  # installer sidebar in the ShepherdSyncs colors, and "Welcome to the ShepherdOS installer"
+  sed -i -E 's/^( *SidebarBackground:).*/\1 "#0B2A33"/; s/^( *SidebarText:).*/\1 "#D1D5D9"/; s/^( *SidebarTextCurrent:).*/\1 "#FFFFFF"/; s/^( *SidebarBackgroundCurrent:).*/\1 "#1F7A8C"/' $B
+  sed -i -E 's/^welcomeStyleCalamares:.*/welcomeStyleCalamares: false/' $B
+  # ask "Install now?" before anything on the disk changes
+  sed -i -E 's/^prompt-install:.*/prompt-install: true/' /etc/calamares/settings.conf
+  # computer name: <first name>-shepherdos instead of the hardware model
+  if [ -f /etc/calamares/modules/users.conf ] && ! grep -q '^hostname:' /etc/calamares/modules/users.conf; then
+    printf '\nhostname:\n    location: EtcFile\n    writeHostsFile: true\n    template: "${first}-shepherdos"\n' >> /etc/calamares/modules/users.conf
+  fi
   sed -i -E 's/^branding:.*/branding: shepherdos/' /etc/calamares/settings.conf
 fi
 rm -rf /etc/calamares/branding/shepherdos-assets
