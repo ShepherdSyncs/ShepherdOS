@@ -306,15 +306,15 @@ footer .right{margin-left:auto}
       <div class="dl-panel">
         <div>
           <h2>Download ShepherdOS</h2>
-          <p class="ver">Version 0.5.1 “Numbers”, an early preview release. New: an easier installer for blank drives and for replacing Windows.</p>
+          <p class="ver">Version 0.5.2 “Numbers”, an early preview release. New: works with Secure Boot left on, and an easier installer for blank drives or replacing Windows.</p>
           <div class="specs">
-            <span><b>File</b> ShepherdOS-0.5.1.iso (2.1 GB)</span>
+            <span><b>File</b> ShepherdOS-0.5.2.iso (2.1 GB)</span>
             <span><b>Needs</b> 64-bit PC, 4 GB memory, 20 GB disk</span>
           </div>
-          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.1/ShepherdOS-0.5.1.iso.sha256">SHA-256 checksum</a>.</p>
+          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.2/ShepherdOS-0.5.2.iso.sha256">SHA-256 checksum</a>.</p>
         </div>
         <div class="dl-side">
-          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.1/ShepherdOS-0.5.1.iso">Download the ISO</a>
+          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.2/ShepherdOS-0.5.2.iso">Download the ISO</a>
           <p class="fine">Free. No account needed.</p>
         </div>
       </div>
@@ -335,7 +335,7 @@ footer .right{margin-left:auto}
         <ol>
           <li><h3>Back up anything you want to keep</h3><p>Choosing Erase disk deletes everything on the drive, including Windows and every file on it. Copy documents, photos and song files to a USB drive or cloud storage first. On a new, empty drive there's nothing to back up.</p></li>
           <li><h3>Make a USB installer</h3><p>On any computer, download the ISO above and copy it onto a USB stick of 8 GB or more with <a href="https://etcher.balena.io">balenaEtcher</a> (Windows, Mac or Linux) or <a href="https://rufus.ie">Rufus</a> (Windows). This erases the USB stick.</p></li>
-          <li><h3>Start the computer from the USB stick</h3><p>Plug the stick into the computer you're installing on and turn it on while tapping its startup-menu key, usually <kbd>F12</kbd>, <kbd>F11</kbd>, <kbd>F9</kbd> or <kbd>Esc</kbd>. Pick the USB stick from the list. If the computer has Secure Boot switched on, turn it off in the startup settings first.</p></li>
+          <li><h3>Start the computer from the USB stick</h3><p>Plug the stick into the computer you're installing on and turn it on while tapping its startup-menu key, usually <kbd>F12</kbd>, <kbd>F11</kbd>, <kbd>F9</kbd> or <kbd>Esc</kbd>. Pick the USB stick from the list. You can leave Secure Boot switched on.</p></li>
           <li><h3>Open the installer</h3><p>Choose Start ShepherdOS from the menu. When the desktop appears, double-click Install ShepherdOS.</p></li>
           <li><h3>Choose Erase disk</h3><p>Pick your time zone and keyboard. On the Partitions page, Erase disk is already selected. If the computer has more than one drive, check the drive at the top is the one you mean to use. Prefer to keep Windows? Choose Install alongside instead and drag the divider to share the space.</p></li>
           <li><h3>Create the main account and install</h3><p>Enter a name, a login name and a password, then click Install and confirm with Install now. Copying takes 10 to 30 minutes. When it says All done, check Restart now, click Done, and remove the USB stick when the screen goes dark.</p></li>
@@ -360,7 +360,7 @@ footer .right{margin-left:auto}
       <details><summary>Will my Windows programs run on it?</summary><p>Windows programs don't run on ShepherdOS. Most church work happens in the web browser and in office apps, and LibreOffice opens and saves Microsoft Office files. Check that any specialized software you rely on has a web or Linux version before you switch a computer over.</p></details>
       <details><summary>Can I keep Windows and ShepherdOS on the same computer?</summary><p>Yes. In the installer, choose Install alongside instead of Erase disk. Each time the computer starts you'll pick ShepherdOS or Windows from a menu. Back up first, since resizing a drive always carries some risk.</p></details>
       <details><summary>Can I install it on a Mac?</summary><p>Intel-based Macs can run ShepherdOS. Apple Silicon Macs (M1 and newer) can try it inside the free UTM app, though it runs slower there.</p></details>
-      <details><summary>The computer won't start from the USB stick.</summary><p>Open the computer's startup settings (usually by pressing F2, F12, Esc or Delete while it powers on), choose the USB stick as the startup device, and turn off Secure Boot if it is switched on.</p></details>
+      <details><summary>The computer won't start from the USB stick.</summary><p>Open the computer's startup settings (usually by pressing F2, F12, Esc or Delete while it powers on), and choose the USB stick as the startup device. If it says the USB stick isn't trusted, look for a setting named Allow Microsoft 3rd-party UEFI CA (or Secure Boot set to Other OS) and turn it on.</p></details>
       <details><summary>Where can I get help?</summary><p>Email <a href="mailto:info@shepherdsyncs.com">info@shepherdsyncs.com</a> and the ShepherdSyncs team will help.</p></details>
     </div>
   </section>
