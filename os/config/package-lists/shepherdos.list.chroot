@@ -99,3 +99,12 @@ ffmpeg
 python3-aiohttp
 python3-qrcode
 fonts-montserrat
+
+# Secure Boot: Microsoft-trusted shim + Debian-signed GRUB, so ShepherdOS
+# starts on PCs with Secure Boot left on (installed by Calamares, see
+# /usr/sbin/shepherdos-grub-install)
+shim-signed
+grub-efi-amd64-signed
+grub-efi-amd64-bin
+mokutil
+efibootmgr

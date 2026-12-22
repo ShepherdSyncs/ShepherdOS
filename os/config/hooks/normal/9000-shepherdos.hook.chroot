@@ -4,10 +4,10 @@ echo "I: Applying ShepherdOS branding"
 # --- OS identity (diverted so updates don't revert it) ---
 dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
 cat > /usr/lib/os-release <<'OS'
-PRETTY_NAME="ShepherdOS 0.5.1 (Numbers)"
+PRETTY_NAME="ShepherdOS 0.5.2 (Numbers)"
 NAME="ShepherdOS"
-VERSION_ID="0.5.1"
-VERSION="0.5.1 (Numbers)"
+VERSION_ID="0.5.2"
+VERSION="0.5.2 (Numbers)"
 VERSION_CODENAME=trixie
 ID=shepherdos
 ID_LIKE=debian
@@ -18,9 +18,9 @@ LOGO=shepherdos-logo
 OS
 ln -sf ../usr/lib/os-release /etc/os-release
 for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null; done
-printf 'ShepherdOS 0.5.1 "Numbers" \\n \\l\n\n' > /etc/issue
-echo 'ShepherdOS 0.5.1' > /etc/issue.net
-printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.5.1\nDISTRIB_CODENAME=numbers\nDISTRIB_DESCRIPTION="ShepherdOS 0.5.1 (Numbers)"\n' > /etc/lsb-release
+printf 'ShepherdOS 0.5.2 "Numbers" \\n \\l\n\n' > /etc/issue
+echo 'ShepherdOS 0.5.2' > /etc/issue.net
+printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.5.2\nDISTRIB_CODENAME=numbers\nDISTRIB_DESCRIPTION="ShepherdOS 0.5.2 (Numbers)"\n' > /etc/lsb-release
 
 # --- Themes: pick what the packages actually ship ---
 GTK=Adwaita; for t in ShepherdOS-Dark Orchis-Dark Orchis-Light; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
@@ -65,8 +65,8 @@ if [ -d /etc/calamares/branding/debian ]; then
   B=/etc/calamares/branding/shepherdos/branding.desc
   sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
   sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
-  sed -i -E 's/^( *version:).*/\1             0.5.1/; s/^( *shortVersion:).*/\1        0.5.1/' $B
-  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.5.1 (Numbers)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.5.1/' $B
+  sed -i -E 's/^( *version:).*/\1             0.5.2/; s/^( *shortVersion:).*/\1        0.5.2/' $B
+  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.5.2 (Numbers)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.5.2/' $B
   sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
   sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
   sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B
@@ -95,5 +95,12 @@ update-alternatives --set x-www-browser /usr/bin/chromium || true
 update-alternatives --set gnome-www-browser /usr/bin/chromium || true
 
 gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+# Secure Boot: when GRUB updates later on an installed system, keep the signed
+# shim copy in EFI/BOOT current too
+cat <<'DEB' | debconf-set-selections
+grub-efi-amd64 grub2/force_efi_extra_removable boolean true
+grub-efi-amd64 grub2/update_nvram boolean true
+DEB
+
 update-initramfs -u -k all || true
 sed -i 's/Install Debian/Install ShepherdOS/; s/Icon=install-debian/Icon=shepherdos-logo/' /usr/bin/add-calamares-desktop-icon

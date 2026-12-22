@@ -1,0 +1,27 @@
+#!/bin/sh
+# ShepherdOS installer boot loader step (called by Calamares in place of grub-install).
+# On UEFI it installs the Secure Boot chain: shimx64.efi (trusted by the PC's
+# built-in Microsoft key) -> Debian-signed grubx64.efi -> Debian-signed kernel.
+# It also puts the same chain in EFI/BOOT/BOOTX64.EFI, which PCs start when
+# they have no saved boot entry (new motherboard, cleared settings, many laptops).
+# The folder must be EFI/debian: Debian's signed GRUB only reads its settings there.
+case " $* " in
+  *" --target=x86_64-efi "*) ;;
+  *) exec grub-install "$@" ;;
+esac
+
+grub-install "$@" --uefi-secure-boot --force-extra-removable || exit $?
+
+# Show "ShepherdOS" in the PC's boot menu instead of "debian". Cosmetic only:
+# any failure here leaves the working entry grub-install made.
+EFIDIR=""
+for a in "$@"; do case "$a" in --efi-directory=*) EFIDIR="${a#--efi-directory=}";; esac; done
+[ -n "$EFIDIR" ] && command -v efibootmgr >/dev/null && [ -d /sys/firmware/efi/efivars ] || exit 0
+PART=$(findmnt -no SOURCE "$EFIDIR" 2>/dev/null) || exit 0
+DISK=$(lsblk -no PKNAME "$PART" 2>/dev/null | head -n1)
+NUM=$(cat "/sys/class/block/$(basename "$PART")/partition" 2>/dev/null)
+[ -n "$DISK" ] && [ -n "$NUM" ] || exit 0
+OLD=$(efibootmgr | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} debian\b.*/\1/p')
+efibootmgr -q -c -d "/dev/$DISK" -p "$NUM" -L "ShepherdOS" -l '\EFI\debian\shimx64.efi' || exit 0
+for b in $OLD; do efibootmgr -q -B -b "$b" || true; done
+exit 0
