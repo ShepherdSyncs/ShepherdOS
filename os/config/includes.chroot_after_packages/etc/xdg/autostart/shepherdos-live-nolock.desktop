@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdOS live session: keep screen on
+Exec=/usr/libexec/shepherdos/live-nolock
+NoDisplay=true
+X-XFCE-Autostart-Override=true

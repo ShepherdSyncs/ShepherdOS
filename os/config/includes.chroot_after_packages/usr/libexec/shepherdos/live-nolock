@@ -1,0 +1,14 @@
+#!/bin/sh
+# Live USB only: never blank or lock the screen. The live user has no password
+# anyone knows, and the installer must stay visible while it copies files.
+grep -qw 'boot=live' /proc/cmdline || exit 0
+for i in 1 2 3 4 5 6; do
+  pkill -x light-locker 2>/dev/null
+  xset s off s noblank -dpms 2>/dev/null
+  xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-enabled -n -t bool -s false 2>/dev/null
+  xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/blank-on-ac -n -t int -s 0 2>/dev/null
+  xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/inactivity-on-ac -n -t uint -s 0 2>/dev/null
+  xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s false 2>/dev/null
+  xfconf-query -c xfce4-session -p /shutdown/LockScreen -n -t bool -s false 2>/dev/null
+  sleep 10
+done

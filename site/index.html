@@ -23,6 +23,7 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
+html{scroll-padding-top:72px}
 body{margin:0;font:400 17px/1.6 var(--body);color:var(--ink);background:var(--mist);-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}
 a{color:inherit}
@@ -120,6 +121,22 @@ p{margin:0}
 .checksum a{color:#D1D5D9}
 .checksum code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#D1D5D9}
 
+.guide{padding:100px 0;background:#0B2A33;color:#D1D5D9}
+.guide h2,.guide h3{color:#fff}
+.guide .lead{max-width:62ch;color:#9DA7AC;margin:12px 0 40px}
+.guide .cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:56px;align-items:start}
+.guide ol{list-style:none;padding:0;margin:0;counter-reset:g}
+.guide ol>li{counter-increment:g;position:relative;padding:0 0 28px 56px}
+.guide ol>li::before{content:counter(g);position:absolute;left:0;top:0;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--gold);color:#071920;font:800 1rem var(--display)}
+.guide h3{margin-bottom:6px}
+.guide p,.guide li li{color:#9DA7AC}
+.guide a{color:var(--glow)}
+.guide kbd{font:600 .85em var(--body,Inter,sans-serif);padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.25)}
+.guide aside{border:1px solid rgba(212,168,67,.45);border-radius:14px;padding:24px 26px}
+.guide aside h3{color:var(--gold)}
+.guide aside ul{padding-left:18px;margin:10px 0 0}
+.guide aside li{margin-bottom:8px;color:#9DA7AC}
+@media (max-width:860px){.guide .cols{grid-template-columns:1fr}}
 .steps{margin-top:80px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;counter-reset:step;list-style:none;padding:0}
 .steps li{counter-increment:step}
 .steps li::before{content:counter(step);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--gold);color:var(--night);font:800 1.05rem var(--display);margin-bottom:16px}
@@ -172,6 +189,7 @@ footer .right{margin-left:auto}
       <a href="#included">What's included</a>
       <a href="#presents">ShepherdPresents</a>
       <a href="#stream">ShepherdStream</a>
+      <a href="#install-guide">Install</a>
       <a href="#questions">Questions</a>
     </nav>
     <a class="btn btn-gold" href="#download">Download</a>
@@ -288,15 +306,15 @@ footer .right{margin-left:auto}
       <div class="dl-panel">
         <div>
           <h2>Download ShepherdOS</h2>
-          <p class="ver">Version 0.5 “Numbers”, an early preview release in the ShepherdSyncs colors.</p>
+          <p class="ver">Version 0.5.1 “Numbers”, an early preview release. New: an easier installer for blank drives and for replacing Windows.</p>
           <div class="specs">
-            <span><b>File</b> ShepherdOS-0.5.iso (2.1 GB)</span>
+            <span><b>File</b> ShepherdOS-0.5.1.iso (2.1 GB)</span>
             <span><b>Needs</b> 64-bit PC, 4 GB memory, 20 GB disk</span>
           </div>
-          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5/ShepherdOS-0.5.iso.sha256">SHA-256 checksum</a>.</p>
+          <p class="checksum">Check your download against its <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.1/ShepherdOS-0.5.1.iso.sha256">SHA-256 checksum</a>.</p>
         </div>
         <div class="dl-side">
-          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5/ShepherdOS-0.5.iso">Download the ISO</a>
+          <a class="btn btn-gold" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.1/ShepherdOS-0.5.1.iso">Download the ISO</a>
           <p class="fine">Free. No account needed.</p>
         </div>
       </div>
@@ -304,8 +322,34 @@ footer .right{margin-left:auto}
       <ol class="steps" id="install" aria-label="How to install ShepherdOS">
         <li><h3>Try it first, if you like</h3><p>Open the ISO in <a href="https://www.virtualbox.org">VirtualBox</a> on any computer to look around without changing anything. Choose Linux, Debian 64-bit, with 4 GB of memory.</p></li>
         <li><h3>Make a USB installer</h3><p>Use <a href="https://etcher.balena.io">balenaEtcher</a> to copy the ISO onto a USB stick of 8 GB or more. This erases the stick.</p></li>
-        <li><h3>Start from the USB and install</h3><p>Restart the PC from the USB stick, then click Install ShepherdOS on the desktop. Installing erases the computer's drive, so back up files first.</p></li>
+        <li><h3>Start from the USB and install</h3><p>Restart the PC from the USB stick, then click Install ShepherdOS. <a href="#install-guide">Full steps for a blank drive or replacing Windows</a>.</p></li>
       </ol>
+    </div>
+  </section>
+
+  <section class="guide" id="install-guide">
+    <div class="wrap">
+      <h2>Install ShepherdOS on a computer</h2>
+      <p class="lead">These steps work on a computer with a brand-new, empty drive, and on one that already has Windows or another system you want to replace. Set aside about 30 minutes.</p>
+      <div class="cols">
+        <ol>
+          <li><h3>Back up anything you want to keep</h3><p>Choosing Erase disk deletes everything on the drive, including Windows and every file on it. Copy documents, photos and song files to a USB drive or cloud storage first. On a new, empty drive there's nothing to back up.</p></li>
+          <li><h3>Make a USB installer</h3><p>On any computer, download the ISO above and copy it onto a USB stick of 8 GB or more with <a href="https://etcher.balena.io">balenaEtcher</a> (Windows, Mac or Linux) or <a href="https://rufus.ie">Rufus</a> (Windows). This erases the USB stick.</p></li>
+          <li><h3>Start the computer from the USB stick</h3><p>Plug the stick into the computer you're installing on and turn it on while tapping its startup-menu key, usually <kbd>F12</kbd>, <kbd>F11</kbd>, <kbd>F9</kbd> or <kbd>Esc</kbd>. Pick the USB stick from the list. If the computer has Secure Boot switched on, turn it off in the startup settings first.</p></li>
+          <li><h3>Open the installer</h3><p>Choose Start ShepherdOS from the menu. When the desktop appears, double-click Install ShepherdOS.</p></li>
+          <li><h3>Choose Erase disk</h3><p>Pick your time zone and keyboard. On the Partitions page, Erase disk is already selected. If the computer has more than one drive, check the drive at the top is the one you mean to use. Prefer to keep Windows? Choose Install alongside instead and drag the divider to share the space.</p></li>
+          <li><h3>Create the main account and install</h3><p>Enter a name, a login name and a password, then click Install and confirm with Install now. Copying takes 10 to 30 minutes. When it says All done, check Restart now, click Done, and remove the USB stick when the screen goes dark.</p></li>
+        </ol>
+        <aside>
+          <h3>Before you erase a computer</h3>
+          <ul>
+            <li>Erasing can't be undone. Windows and its files are gone once the install starts.</li>
+            <li>Plug laptops into power so the install isn't cut short.</li>
+            <li>A wired network cable helps the computer find driver updates right away, but Wi-Fi works too.</li>
+            <li>Keep any Windows product key or recovery USB if you might ever want Windows back.</li>
+          </ul>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -314,6 +358,7 @@ footer .right{margin-left:auto}
       <h2>Questions</h2>
       <details><summary>Is ShepherdOS really free?</summary><p>Yes. ShepherdOS is free to download, install and use on as many computers as you like. ShepherdSyncs itself has a free plan for small churches and paid plans with more features.</p></details>
       <details><summary>Will my Windows programs run on it?</summary><p>Windows programs don't run on ShepherdOS. Most church work happens in the web browser and in office apps, and LibreOffice opens and saves Microsoft Office files. Check that any specialized software you rely on has a web or Linux version before you switch a computer over.</p></details>
+      <details><summary>Can I keep Windows and ShepherdOS on the same computer?</summary><p>Yes. In the installer, choose Install alongside instead of Erase disk. Each time the computer starts you'll pick ShepherdOS or Windows from a menu. Back up first, since resizing a drive always carries some risk.</p></details>
       <details><summary>Can I install it on a Mac?</summary><p>Intel-based Macs can run ShepherdOS. Apple Silicon Macs (M1 and newer) can try it inside the free UTM app, though it runs slower there.</p></details>
       <details><summary>The computer won't start from the USB stick.</summary><p>Open the computer's startup settings (usually by pressing F2, F12, Esc or Delete while it powers on), choose the USB stick as the startup device, and turn off Secure Boot if it is switched on.</p></details>
       <details><summary>Where can I get help?</summary><p>Email <a href="mailto:info@shepherdsyncs.com">info@shepherdsyncs.com</a> and the ShepherdSyncs team will help.</p></details>

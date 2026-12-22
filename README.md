@@ -10,15 +10,28 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 
 | | |
 |---|---|
-| Version | 0.5 "Numbers" (early preview) |
-| File | ShepherdOS-0.5.iso (2.1 GB) |
-| SHA-256 | [ShepherdOS-0.5.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5/ShepherdOS-0.5.iso.sha256) |
+| Version | 0.5.1 "Numbers" (early preview) |
+| File | ShepherdOS-0.5.1.iso (2.1 GB) |
+| SHA-256 | [ShepherdOS-0.5.1.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.1/ShepherdOS-0.5.1.iso.sha256) |
 | Needs | 64-bit PC, 4 GB memory, 20 GB disk |
+
+## Install on a computer
+
+Works on a blank drive, or on a computer that has Windows or another system you want to replace.
+
+1. **Back up.** Choosing *Erase disk* deletes everything on the drive, Windows included.
+2. **Make a USB installer.** Copy the ISO to a USB stick of 8 GB or more with [balenaEtcher](https://etcher.balena.io) or [Rufus](https://rufus.ie).
+3. **Start from the USB stick.** Tap the computer's startup-menu key (usually F12, F11, F9 or Esc) while it powers on and pick the USB stick. Turn Secure Boot off if it's on.
+4. **Open the installer.** Choose *Start ShepherdOS*, then double-click *Install ShepherdOS* on the desktop.
+5. **Choose Erase disk** on the Partitions page (selected by default). Check the right drive is chosen. To keep Windows, choose *Install alongside* instead.
+6. **Create the main account, click Install, then Install now.** Copying takes 10 to 30 minutes. Restart and remove the USB stick when it says *All done*.
+
+The installer is Calamares; ShepherdOS settings are in `os/config/includes.chroot_after_packages/etc/calamares/` and the branding step of `os/config/hooks/normal/9000-shepherdos.hook.chroot`.
 
 ## What's in this repository
 
 - `site/`: the website at shepherdos.shepherdsyncs.com (static HTML, deployed by Vercel)
-- `os/`: the live-build configuration that produces the ISO (`sudo ./os/build.sh`). GitHub Actions builds it and attaches it to a Release whenever a `v*` tag is pushed
+- `os/`: the live-build configuration that produces the ISO (`sudo ./os/build.sh`). GitHub Actions builds it and attaches it to a Release (run the "Build ShepherdOS ISO" workflow with a version number)
 - `apps/shepherdsyncs/`: the built-in ShepherdSyncs desktop app (Python + Qt WebEngine)
 - `cam/`: ShepherdStream Camera, the phone camera web app at cam.shepherdsyncs.com (deployed by Vercel)
 - `branding/`: logo, wallpaper and icon source art, and `colors.md`: the ShepherdSyncs color scheme ShepherdOS uses
