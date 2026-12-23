@@ -1,0 +1,76 @@
+#!/bin/bash
+# ShepherdOS: turn on Broadcom Wi-Fi (BCM43142, BCM4352 and other cards that need
+# Broadcom's "wl" driver). Needs internet once, through a network cable.
+#   curl -fsSL shepherdos.shepherdsyncs.com/wifi | sudo bash
+set -e
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+say() { printf '\n\033[1;36m%s\033[0m\n' "$*"; }
+[ "$(id -u)" = 0 ] || { echo "Run it with sudo:  curl -fsSL shepherdos.shepherdsyncs.com/wifi | sudo bash"; exit 1; }
+
+say "ShepherdOS Wi-Fi setup for Broadcom cards"
+if ! curl -fsI --max-time 15 http://deb.debian.org/debian/ >/dev/null 2>&1; then
+  say "No internet connection."
+  echo "Plug a network cable into the laptop (or connect your phone with USB tethering), then run this again."
+  exit 1
+fi
+
+# Broadcom's driver is in Debian's non-free area
+if ! grep -rqsE "(^|[[:space:]])non-free([[:space:]]|$)" /etc/apt/sources.list /etc/apt/sources.list.d/; then
+  cat > /etc/apt/sources.list.d/shepherdos-drivers.sources <<'SRC'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://deb.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+SRC
+fi
+
+say "Downloading the Broadcom Wi-Fi driver (a few minutes)"
+apt-get update -q
+RESTART=0
+if apt-cache show "linux-headers-$(uname -r)" >/dev/null 2>&1; then
+  apt-get install -y -q "linux-headers-$(uname -r)" linux-headers-amd64 broadcom-sta-dkms
+else
+  # the running kernel is older than Debian's current one: install the current kernel too
+  apt-get install -y -q linux-image-amd64 linux-headers-amd64 broadcom-sta-dkms
+  RESTART=1
+fi
+
+# make sure the driver was built and signed
+dkms autoinstall >/dev/null 2>&1 || true
+
+SB=0; mokutil --sb-state 2>/dev/null | grep -q "SecureBoot enabled" && SB=1
+if [ "$SB" = 1 ]; then
+  KEY=/var/lib/dkms/mok.pub
+  [ -f "$KEY" ] || dkms generate_mok >/dev/null 2>&1 || true
+  if [ -f "$KEY" ] && ! mokutil --test-key "$KEY" 2>&1 | grep -q "already enrolled"; then
+    H=$(mktemp); mokutil --generate-hash=shepherd > "$H"; mokutil --import "$KEY" --hash-file "$H"; rm -f "$H"
+    mkdir -p /var/lib/shepherdos; touch /var/lib/shepherdos/mok-pending
+    say "Almost done. Secure Boot needs you to approve the new driver once:"
+    echo "  1. Restart the laptop and watch the screen."
+    echo "  2. A blue screen says 'Press any key to perform MOK management'."
+    echo "     It only waits 10 seconds, so press the space bar right away."
+    echo "  3. Use the arrow keys and Enter: Enroll MOK, then Continue, then Yes."
+    echo "  4. Type the password  shepherd  (it won't show as you type) and press Enter."
+    echo "  5. Choose Reboot. Wi-Fi works after that."
+    echo "Missed the blue screen? Run this command again and restart."
+    exit 0
+  fi
+fi
+
+if [ "$RESTART" = 1 ]; then
+  say "Done. Restart the laptop, then click the network icon in the top bar to join Wi-Fi."
+  exit 0
+fi
+modprobe -r b43 b43legacy bcma ssb brcmsmac 2>/dev/null || true
+if modprobe wl 2>/dev/null; then
+  say "Wi-Fi is on. Click the network icon in the top bar to choose your network."
+else
+  say "Done. Restart the laptop, then click the network icon in the top bar to join Wi-Fi."
+fi
