@@ -15,8 +15,8 @@ if [ -d /etc/calamares/branding/debian ]; then
   B=/etc/calamares/branding/shepherdos/branding.desc
   sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
   sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
-  sed -i -E 's/^( *version:).*/\1             $V/; s/^( *shortVersion:).*/\1        $V/' $B
-  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS $V ($C)/; s/^( *shortVersionedName:).*/\1  ShepherdOS $V/' $B
+  sed -i -E "s/^( *version:).*/\1             $V/; s/^( *shortVersion:).*/\1        $V/" $B
+  sed -i -E "s/^( *versionedName:).*/\1       ShepherdOS $V ($C)/; s/^( *shortVersionedName:).*/\1  ShepherdOS $V/" $B
   sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
   sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
   sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B
