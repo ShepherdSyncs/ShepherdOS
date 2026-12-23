@@ -1,0 +1,6 @@
+# ShepherdOS updates, signed by the ShepherdOS Updates key.
+# Published with the "Publish ShepherdOS update" workflow in github.com/ShepherdSyncs/ShepherdOS
+Types: deb
+URIs: https://shepherdos.shepherdsyncs.com/updates/
+Suites: ./
+Signed-By: /usr/share/keyrings/shepherdos-updates.gpg

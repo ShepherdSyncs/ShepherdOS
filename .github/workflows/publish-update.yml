@@ -1,0 +1,65 @@
+name: Publish ShepherdOS update
+
+# Sends a new version of ShepherdOS to every installed computer.
+# Run it from the Actions tab: Publish ShepherdOS update > Run workflow.
+#   version: higher than the last one, for example 0.6.1
+#   notes:   what changed. Separate points with " ; " to make a list.
+#            Or leave it empty and put the notes in updates/notes/<version>.md
+# Computers check a few times a day and show "ShepherdOS <version> is ready".
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New version number, higher than the last (for example 0.6.1)'
+        required: true
+      notes:
+        description: 'What changed (separate points with " ; "). Leave empty to use updates/notes/<version>.md'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency: publish-update
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load the signing key
+        env:
+          KEY: ${{ secrets.SHEPHERDOS_UPDATES_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Add the SHEPHERDOS_UPDATES_KEY secret first (Settings > Secrets and variables > Actions)"; exit 1; fi
+          printf '%s\n' "$KEY" | gpg --batch --import
+
+      - name: Release notes
+        env:
+          V: ${{ github.event.inputs.version }}
+          NOTES: ${{ github.event.inputs.notes }}
+        run: |
+          F="updates/notes/$V.md"
+          if [ -n "$NOTES" ]; then
+            printf '%s\n' "$NOTES" | sed 's/ ; /\n/g' | sed 's/^ *//; s/^[-*] *//; s/^/- /' > "$F"
+          fi
+          [ -s "$F" ] || { echo "::error::No notes: fill in 'notes' or add $F"; exit 1; }
+          cat "$F"
+
+      - name: Build and sign
+        env:
+          V: ${{ github.event.inputs.version }}
+        run: |
+          sudo apt-get install -y -qq apt-utils >/dev/null
+          ./updates/publish.sh "$V" "updates/notes/$V.md"
+
+      - name: Put it online
+        env:
+          V: ${{ github.event.inputs.version }}
+        run: |
+          git config user.name "ShepherdOS Updates"
+          git config user.email "updates@shepherdsyncs.com"
+          git add site/updates updates/notes
+          git commit -m "Publish ShepherdOS $V update"
+          git push

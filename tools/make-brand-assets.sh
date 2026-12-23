@@ -30,7 +30,7 @@ cp "$W/wordmark.png" "$I/usr/share/shepherdos/wordmark.png"
 cp "$B/logo.svg" "$I/usr/share/shepherdos/logo.svg"; rsvg-convert -w 256 "$B/logo.svg" -o "$I/usr/share/shepherdos/logo-256.png"
 cp "$I/usr/share/shepherdos/logo-256.png" "$I/usr/share/pixmaps/shepherdos-logo.png"
 # icons
-for name in shepherdos-logo:$B/logo.svg shepherdpresents:$B/icons/shepherdpresents.svg shepherdstream:$B/icons/shepherdstream.svg shepherdos-drivers:$B/icons/shepherdos-drivers.svg; do
+for name in shepherdos-logo:$B/logo.svg shepherdpresents:$B/icons/shepherdpresents.svg shepherdstream:$B/icons/shepherdstream.svg shepherdos-drivers:$B/icons/shepherdos-drivers.svg shepherdos-updates:$B/icons/shepherdos-updates.svg; do
   n=${name%%:*}; f=${name#*:}
   cp "$f" "$I/usr/share/icons/hicolor/scalable/apps/$n.svg"
   for s in 48 128 256; do rsvg-convert -w $s -h $s "$f" -o "$I/usr/share/icons/hicolor/${s}x${s}/apps/$n.png"; done

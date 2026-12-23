@@ -72,6 +72,8 @@ class Drivers(QWidget):
         if not r.get("online"):
             v.addWidget(self.note("Not connected to the internet", "Installing drivers downloads them from Debian. Plug in a network cable or "
                                   "click the network icon in the top bar to join Wi-Fi, then click Check again."))
+        for n in r.get("notices", []):
+            v.addWidget(self.note(n["title"], n["text"]))
         for s in sugg:
             v.addWidget(self.suggestion(s))
         groups = {}

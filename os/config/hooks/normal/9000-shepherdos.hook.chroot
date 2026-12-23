@@ -1,61 +1,11 @@
 #!/bin/sh
 set -e
 echo "I: Applying ShepherdOS branding"
-# --- OS identity (diverted so updates don't revert it) ---
-dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
-cat > /usr/lib/os-release <<'OS'
-PRETTY_NAME="ShepherdOS 0.5.2 (Numbers)"
-NAME="ShepherdOS"
-VERSION_ID="0.5.2"
-VERSION="0.5.2 (Numbers)"
-VERSION_CODENAME=trixie
-ID=shepherdos
-ID_LIKE=debian
-HOME_URL="https://shepherdsyncs.com"
-SUPPORT_URL="https://shepherdsyncs.com"
-BUG_REPORT_URL="https://shepherdsyncs.com"
-LOGO=shepherdos-logo
-OS
-ln -sf ../usr/lib/os-release /etc/os-release
-for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null; done
-printf 'ShepherdOS 0.5.2 "Numbers" \\n \\l\n\n' > /etc/issue
-echo 'ShepherdOS 0.5.2' > /etc/issue.net
-printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=0.5.2\nDISTRIB_CODENAME=numbers\nDISTRIB_DESCRIPTION="ShepherdOS 0.5.2 (Numbers)"\n' > /etc/lsb-release
-
-# --- Themes: pick what the packages actually ship ---
-GTK=Adwaita; for t in ShepherdOS-Dark Orchis-Dark Orchis-Light; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
-GTKD=Adwaita-dark; for t in ShepherdOS-Dark Orchis-Dark; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTKD=$t; break; }; done
-XFWM=Default; for t in ShepherdOS-Dark $GTK Orchis-Dark; do [ -d /usr/share/themes/$t/xfwm4 ] && { XFWM=$t; break; }; done
-echo "I: GTK=$GTK DARK=$GTKD XFWM=$XFWM"
-sed -i "s/@GTK_THEME@/$GTK/; s/@XFWM_THEME@/$XFWM/" /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml
-sed -i "s/@GTK_THEME_DARK@/$GTKD/" /etc/lightdm/slick-greeter.conf
-
-# --- System-wide default theme (login screen, root dialogs, new users) ---
-mkdir -p /etc/gtk-3.0 /etc/gtk-4.0
-printf '[Settings]\ngtk-theme-name=%s\ngtk-icon-theme-name=Papirus-Dark\ngtk-font-name=Inter 10\ngtk-application-prefer-dark-theme=true\n' "$GTK" > /etc/gtk-3.0/settings.ini
-cp /etc/gtk-3.0/settings.ini /etc/gtk-4.0/settings.ini
-
-# --- Teal folder icons (Papirus ships every folder color; point the defaults at teal) ---
-for d in /usr/share/icons/Papirus/*/places; do
-  [ -d "$d" ] || continue
-  for f in "$d"/folder-teal*.svg "$d"/user-teal-*.svg; do
-    [ -e "$f" ] || continue
-    b=$(basename "$f"); t=$(echo "$b" | sed 's/-teal//')
-    ln -sf "$b" "$d/$t"
-  done
-done
-gtk-update-icon-cache -f /usr/share/icons/Papirus >/dev/null 2>&1 || true
-gtk-update-icon-cache -f /usr/share/icons/Papirus-Dark >/dev/null 2>&1 || true
-
-# --- Wallpaper default for anything using Debian's alternative ---
-update-alternatives --install /usr/share/images/desktop-base/desktop-background desktop-background /usr/share/backgrounds/shepherdos/default.png 100 || true
-update-alternatives --set desktop-background /usr/share/backgrounds/shepherdos/default.png || true
-
-# --- Dock defaults ---
-dconf update
-
-# --- Boot splash ---
-plymouth-set-default-theme shepherdos || true
+V=$(cat /usr/share/shepherdos/version); C=$(cat /usr/share/shepherdos/codename)
+echo "I: ShepherdOS $V ($C)"
+# Everything an installed computer also needs lives in apply-config, which every
+# ShepherdOS update runs again.
+SHEPHERDOS_IN_BUILD=1 /usr/lib/shepherdos/apply-config
 
 # --- Installer branding ---
 if [ -d /etc/calamares/branding/debian ]; then
@@ -65,8 +15,8 @@ if [ -d /etc/calamares/branding/debian ]; then
   B=/etc/calamares/branding/shepherdos/branding.desc
   sed -i -E 's/^componentName:.*/componentName:  shepherdos/' $B
   sed -i -E 's/^( *productName:).*/\1         ShepherdOS/; s/^( *shortProductName:).*/\1    ShepherdOS/' $B
-  sed -i -E 's/^( *version:).*/\1             0.5.2/; s/^( *shortVersion:).*/\1        0.5.2/' $B
-  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS 0.5.2 (Numbers)/; s/^( *shortVersionedName:).*/\1  ShepherdOS 0.5.2/' $B
+  sed -i -E 's/^( *version:).*/\1             $V/; s/^( *shortVersion:).*/\1        $V/' $B
+  sed -i -E 's/^( *versionedName:).*/\1       ShepherdOS $V ($C)/; s/^( *shortVersionedName:).*/\1  ShepherdOS $V/' $B
   sed -i -E 's/^( *bootloaderEntryName:).*/\1 ShepherdOS/' $B
   sed -i -E 's#^( *productUrl:).*#\1          https://shepherdsyncs.com#; s#^( *supportUrl:).*#\1          https://shepherdsyncs.com#' $B
   sed -i -E 's/^( *productLogo:).*/\1         "logo.png"/; s/^( *productIcon:).*/\1         "logo.png"/; s/^( *productWelcome:).*/\1      "welcome.png"/' $B
@@ -85,22 +35,6 @@ fi
 rm -rf /etc/calamares/branding/shepherdos-assets
 D=/usr/share/applications/calamares-install-debian.desktop
 if [ -f $D ]; then sed -i -E '/^(Name|GenericName|Comment)\[/d; s/^Name=.*/Name=Install ShepherdOS/; s/^GenericName=.*/GenericName=System Installer/; s/^Icon=.*/Icon=shepherdos-logo/' $D; fi
-
-# --- Networking at boot: NetworkManager runs wired + Wi-Fi; radios on; drivers checked each boot ---
-printf 'auto lo\niface lo inet loopback\n' > /etc/network/interfaces
-systemctl enable shepherdos-radios.service shepherdos-driver-scan.service NetworkManager.service || true
-
-# --- Chromium is the default browser ---
-update-alternatives --set x-www-browser /usr/bin/chromium || true
-update-alternatives --set gnome-www-browser /usr/bin/chromium || true
-
-gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
-# Secure Boot: when GRUB updates later on an installed system, keep the signed
-# shim copy in EFI/BOOT current too
-cat <<'DEB' | debconf-set-selections
-grub-efi-amd64 grub2/force_efi_extra_removable boolean true
-grub-efi-amd64 grub2/update_nvram boolean true
-DEB
 
 update-initramfs -u -k all || true
 sed -i 's/Install Debian/Install ShepherdOS/; s/Icon=install-debian/Icon=shepherdos-logo/' /usr/bin/add-calamares-desktop-icon

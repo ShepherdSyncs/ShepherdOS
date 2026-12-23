@@ -1,0 +1,328 @@
+#!/usr/bin/python3
+"""ShepherdOS Updates: shows what's new and installs ShepherdOS and security updates.
+
+The work is done as root by /usr/libexec/shepherdos/update-helper (through pkexec);
+this window reads /var/lib/shepherdos/updates/state.json and the helper's progress lines.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton,
+                             QScrollArea, QTextBrowser, QVBoxLayout, QWidget)
+
+STATE = "/var/lib/shepherdos/updates/state.json"
+HELPER = "/usr/libexec/shepherdos/update-helper"
+
+STYLE = """
+QWidget#root { background: #071920; }
+QWidget { color: #D1D5D9; font-family: Inter; font-size: 13px; }
+QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
+QFrame#card { background: #0B2A33; border: 1px solid #12404b; border-radius: 12px; }
+QFrame#hero { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #0d3540, stop:1 #0B2A33);
+              border: 1px solid #1F7A8C; border-radius: 14px; }
+QLabel { background: transparent; }
+QLabel#h1 { font-family: Montserrat; font-size: 22px; font-weight: 700; color: #ffffff; }
+QLabel#big { font-family: Montserrat; font-size: 18px; font-weight: 700; color: #ffffff; }
+QLabel#h2 { font-family: Montserrat; font-size: 14px; font-weight: 700; color: #ffffff; }
+QLabel#muted { color: #9DA7AC; }
+QLabel#gold { color: #D4A843; font-weight: 600; }
+QPushButton { background: #0B2A33; border: 1px solid #1d4f5a; border-radius: 8px; padding: 8px 16px; color: #D1D5D9; }
+QPushButton:hover { background: #12404b; }
+QPushButton:disabled { color: #5C6B70; border-color: #12404b; }
+QPushButton#primary { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1F7A8C, stop:1 #2FA4B5);
+                      color: white; border: 0; font-weight: 600; padding: 9px 20px; }
+QPushButton#primary:hover { background: #2FA4B5; }
+QPushButton#link { background: transparent; border: 0; color: #38C6D7; padding: 2px 0; text-align: left; }
+QTextBrowser { background: transparent; border: 0; color: #D1D5D9; }
+QPlainTextEdit { background: #050f14; color: #9DA7AC; border: 1px solid #12404b; border-radius: 8px; font-family: monospace; font-size: 11px; }
+QProgressBar { background: #050f14; border: 1px solid #12404b; border-radius: 6px; height: 12px; text-align: center; color: transparent; }
+QProgressBar::chunk { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1F7A8C, stop:1 #38C6D7); border-radius: 5px; }
+QScrollBar:vertical { background: #071920; width: 10px; } QScrollBar::handle:vertical { background: #145B66; border-radius: 5px; min-height: 24px; }
+"""
+
+
+def when(ts):
+    if not ts:
+        return "never"
+    d = time.time() - ts
+    if d < 90:
+        return "just now"
+    if d < 3600:
+        return f"{int(d // 60)} minutes ago"
+    t = time.localtime(ts)
+    if time.localtime().tm_yday == t.tm_yday:
+        return "today at " + time.strftime("%-I:%M %p", t)
+    return time.strftime("%B %-d at %-I:%M %p", t)
+
+
+def vkey(v):
+    out = []
+    for p in str(v or "0").replace("-", ".").replace("~", ".").split("."):
+        out.append(int(p) if p.isdigit() else 0)
+    return out
+
+
+class Updates(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("root")
+        self.setWindowTitle("ShepherdOS Updates")
+        self.setWindowIcon(QIcon.fromTheme("shepherdos-updates", QIcon.fromTheme("system-software-update")))
+        self.resize(760, 700)
+        self.proc = None
+        self.mode = "idle"
+        self.restart = False
+        self.buf = ""
+
+        lay = QVBoxLayout(self); lay.setContentsMargins(24, 22, 24, 22); lay.setSpacing(14)
+        top = QHBoxLayout()
+        col = QVBoxLayout(); col.setSpacing(2)
+        t = QLabel("Updates"); t.setObjectName("h1"); col.addWidget(t)
+        self.sub = QLabel(""); self.sub.setObjectName("muted"); col.addWidget(self.sub)
+        top.addLayout(col, 1)
+        self.check_btn = QPushButton("Check now"); self.check_btn.clicked.connect(self.check); top.addWidget(self.check_btn, 0, Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(top)
+
+        # main status card
+        self.hero = QFrame(); self.hero.setObjectName("hero")
+        hv = QVBoxLayout(self.hero); hv.setContentsMargins(22, 20, 22, 20); hv.setSpacing(10)
+        self.title = QLabel(""); self.title.setObjectName("big"); self.title.setWordWrap(True); hv.addWidget(self.title)
+        self.detail = QLabel(""); self.detail.setObjectName("muted"); self.detail.setWordWrap(True); hv.addWidget(self.detail)
+        self.notes = QTextBrowser(); self.notes.setOpenExternalLinks(True); self.notes.setMinimumHeight(60); self.notes.hide()
+        hv.addWidget(self.notes)
+        self.bar = QProgressBar(); self.bar.setRange(0, 100); self.bar.hide(); hv.addWidget(self.bar)
+        self.step = QLabel(""); self.step.setObjectName("muted"); self.step.setWordWrap(True); self.step.hide(); hv.addWidget(self.step)
+        row = QHBoxLayout(); row.setSpacing(10)
+        self.action = QPushButton(""); self.action.setObjectName("primary"); self.action.clicked.connect(self.on_action)
+        self.later = QPushButton("Later"); self.later.clicked.connect(self.close)
+        self.toggle_log = QPushButton("Show details"); self.toggle_log.setObjectName("link"); self.toggle_log.clicked.connect(self.flip_log)
+        row.addWidget(self.action); row.addWidget(self.later); row.addStretch(1); row.addWidget(self.toggle_log)
+        hv.addLayout(row)
+        lay.addWidget(self.hero)
+
+        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumBlockCount(4000); self.log.setMinimumHeight(140); self.log.hide()
+        lay.addWidget(self.log)
+
+        # recent ShepherdOS updates
+        h = QLabel("Recent ShepherdOS updates"); h.setObjectName("h2"); lay.addWidget(h)
+        self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        lay.addWidget(self.scroll, 1)
+
+        self.state = {}
+        s = self.load()
+        self.render()
+        if not s or time.time() - s.get("checked", 0) > 3600:
+            QTimer.singleShot(300, self.check)
+
+    # --- state ---
+    def load(self):
+        try:
+            with open(STATE) as f:
+                self.state = json.load(f)
+        except (OSError, ValueError):
+            self.state = {}
+        return self.state
+
+    def counts(self):
+        pkgs = self.state.get("packages", [])
+        others = [p for p in pkgs if p["name"] != "shepherdos-desktop"]
+        security = [p for p in others if "security" in (p.get("origin") or "").lower()]
+        return others, security
+
+    # --- drawing ---
+    def render(self):
+        s = self.state
+        cur = s.get("current") or self.os_version()
+        self.sub.setText(f"ShepherdOS {cur}" + (f", last checked {when(s.get('checked'))}" if s.get("checked") else ""))
+        self.fill_history()
+        if self.mode in ("installing", "checking"):
+            return
+        self.bar.hide(); self.step.hide(); self.later.hide(); self.notes.hide()
+        self.action.show(); self.action.setEnabled(True); self.check_btn.setEnabled(True)
+        others, security = self.counts()
+        new = s.get("shepherdos")
+        if self.mode == "done":
+            if self.restart:
+                self.title.setText("Updates installed. Restart to finish.")
+                self.detail.setText("Some updates take effect after the computer restarts. Save your work first.")
+                self.action.setText("Restart now"); self.later.show()
+            else:
+                self.title.setText("Updates installed")
+                self.detail.setText("Everything is up to date. You can keep working.")
+                self.action.hide()
+            return
+        if not s:
+            self.title.setText("Checking for updates")
+            self.detail.setText("")
+            self.action.hide()
+            return
+        if new:
+            self.title.setText(f"ShepherdOS {new} is ready to install")
+            extra = f" It also includes {len(others)} security and system update{'s' if len(others) != 1 else ''}." if others else ""
+            self.detail.setText(f"You have ShepherdOS {cur}.{extra} Installing takes a few minutes and you can keep working.")
+            notes = self.notes_for(new)
+            if notes:
+                self.notes.setMarkdown(notes); self.notes.show()
+            self.action.setText("Install update")
+        elif others:
+            n = len(others)
+            self.title.setText(f"{n} security and system update{'s are' if n != 1 else ' is'} ready")
+            sec = f"{len(security)} of them fix security problems. " if security else ""
+            self.detail.setText(sec + "These come from Debian, which ShepherdOS is built on.")
+            self.action.setText("Install updates")
+        elif not s.get("online", True):
+            self.title.setText("Couldn't check for updates")
+            self.detail.setText("Connect to the internet (click the network icon in the top bar), then click Check now.")
+            self.action.hide()
+        elif s.get("restart_needed"):
+            self.restart = True
+            self.title.setText("Restart to finish updating")
+            self.detail.setText("Updates were installed earlier and take effect after a restart.")
+            self.action.setText("Restart now")
+        else:
+            self.title.setText("ShepherdOS is up to date")
+            self.detail.setText("This computer checks for updates automatically and lets you know when one is ready.")
+            self.action.hide()
+
+    def notes_for(self, version):
+        for h in self.state.get("history", []):
+            if str(h.get("version")) == str(version):
+                return h.get("notes", "")
+        return ""
+
+    def fill_history(self):
+        body = QWidget(); v = QVBoxLayout(body); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(10)
+        hist = self.state.get("history", [])
+        cur = self.state.get("current") or self.os_version()
+        if not hist:
+            m = QLabel("Release notes appear here after the first check."); m.setObjectName("muted"); v.addWidget(m)
+        for h in hist[:8]:
+            card = QFrame(); card.setObjectName("card")
+            cv = QVBoxLayout(card); cv.setContentsMargins(16, 12, 16, 12); cv.setSpacing(4)
+            r = QHBoxLayout()
+            name = QLabel(f"ShepherdOS {h.get('version')}"); name.setObjectName("h2"); r.addWidget(name)
+            if str(h.get("version")) == str(cur):
+                tag = QLabel("Installed"); tag.setObjectName("gold"); r.addWidget(tag)
+            elif vkey(h.get("version")) > vkey(cur):
+                tag = QLabel("New"); tag.setObjectName("gold"); r.addWidget(tag)
+            r.addStretch(1)
+            d = QLabel(h.get("date", "")); d.setObjectName("muted"); r.addWidget(d)
+            cv.addLayout(r)
+            tb = QTextBrowser(); tb.setOpenExternalLinks(True); tb.setMarkdown(h.get("notes", ""))
+            tb.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            tb.document().setTextWidth(640)
+            tb.setFixedHeight(int(tb.document().size().height()) + 8)
+            cv.addWidget(tb)
+            v.addWidget(card)
+        v.addStretch(1)
+        self.scroll.setWidget(body)
+
+    def os_version(self):
+        try:
+            return open("/usr/share/shepherdos/version").read().strip()
+        except OSError:
+            return "?"
+
+    # --- actions ---
+    def on_action(self):
+        if self.restart:
+            subprocess.Popen(["systemctl", "reboot"])
+            return
+        self.install()
+
+    def flip_log(self):
+        self.log.setVisible(not self.log.isVisible())
+        self.toggle_log.setText("Hide details" if self.log.isVisible() else "Show details")
+
+    def run_helper(self, what):
+        self.buf = ""
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self.read)
+        self.proc.finished.connect(lambda code, _st: self.finished(what, code))
+        self.proc.start("pkexec", [HELPER, what])
+
+    def check(self):
+        if self.proc and self.proc.state() != QProcess.ProcessState.NotRunning:
+            return
+        self.mode = "checking"
+        self.check_btn.setEnabled(False); self.action.hide(); self.later.hide(); self.notes.hide()
+        self.title.setText("Checking for updates")
+        self.detail.setText("Looking for new versions of ShepherdOS and security fixes.")
+        self.bar.setRange(0, 0); self.bar.show(); self.step.hide()
+        self.run_helper("check")
+
+    def install(self):
+        self.mode = "installing"
+        self.check_btn.setEnabled(False); self.action.hide(); self.later.hide()
+        self.title.setText("Installing updates")
+        self.detail.setText("You can keep working. Don't turn off the computer until this finishes.")
+        self.bar.setRange(0, 100); self.bar.setValue(0); self.bar.show()
+        self.step.setText("Starting"); self.step.show()
+        self.run_helper("install")
+
+    def read(self):
+        self.buf += bytes(self.proc.readAllStandardOutput()).decode(errors="replace")
+        while "\n" in self.buf:
+            line, self.buf = self.buf.split("\n", 1)
+            if line.startswith("PROGRESS "):
+                parts = line.split(" ", 2)
+                try:
+                    self.bar.setValue(int(parts[1]))
+                except ValueError:
+                    pass
+                if len(parts) > 2:
+                    self.step.setText(parts[2])
+            elif line.startswith("LOG "):
+                self.log.appendPlainText(line[4:])
+            elif line.startswith("DONE "):
+                parts = line.split()
+                self.restart = len(parts) > 2 and parts[2] == "1"
+            elif line.strip():
+                self.log.appendPlainText(line)
+
+    def finished(self, what, code):
+        self.load()
+        if code in (126, 127):  # pkexec: dismissed / not allowed
+            self.mode = "idle"
+            self.render()
+            if what == "install":
+                self.detail.setText("Updates weren't installed because the password window was closed. Click Install to try again.")
+            return
+        if what == "install":
+            if code == 0:
+                self.mode = "done"
+            else:
+                self.mode = "idle"
+                self.render()
+                self.title.setText("Some updates didn't install")
+                self.detail.setText("Check the internet connection and try again. Click Show details to see what happened.")
+                self.action.setText("Try again"); self.action.show()
+                return
+        else:
+            self.mode = "idle"
+        self.render()
+
+
+def main():
+    if os.path.exists("/run/live/medium"):
+        app = QApplication(sys.argv)
+        from PyQt6.QtWidgets import QMessageBox
+        QMessageBox.information(None, "ShepherdOS Updates",
+                                "You're running ShepherdOS from the USB stick. Install ShepherdOS first, then updates arrive here automatically.")
+        return
+    app = QApplication(sys.argv)
+    app.setApplicationName("ShepherdOS Updates")
+    app.setDesktopFileName("shepherdos-updates")
+    app.setStyleSheet(STYLE)
+    w = Updates(); w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

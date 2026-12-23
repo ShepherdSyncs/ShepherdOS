@@ -1,0 +1,81 @@
+#!/bin/sh
+# ShepherdOS system setup. Runs when the ISO is built and again after every
+# ShepherdOS update (from the shepherdos-desktop package), so it must be safe to
+# run any number of times.
+set -e
+V=$(cat /usr/share/shepherdos/version 2>/dev/null || echo 0)
+C=$(cat /usr/share/shepherdos/codename 2>/dev/null || echo "")
+LC=$(echo "$C" | tr 'A-Z' 'a-z')
+
+# --- OS identity (diverted so Debian updates don't revert it) ---
+dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null 2>&1 || true
+cat > /usr/lib/os-release <<OS
+PRETTY_NAME="ShepherdOS $V ($C)"
+NAME="ShepherdOS"
+VERSION_ID="$V"
+VERSION="$V ($C)"
+VERSION_CODENAME=trixie
+ID=shepherdos
+ID_LIKE=debian
+HOME_URL="https://shepherdos.shepherdsyncs.com"
+SUPPORT_URL="https://shepherdsyncs.com"
+BUG_REPORT_URL="https://shepherdsyncs.com"
+LOGO=shepherdos-logo
+OS
+ln -sf ../usr/lib/os-release /etc/os-release
+for f in /etc/issue /etc/issue.net; do dpkg-divert --local --rename --add $f >/dev/null 2>&1 || true; done
+printf 'ShepherdOS %s "%s" \\n \\l\n\n' "$V" "$C" > /etc/issue
+echo "ShepherdOS $V" > /etc/issue.net
+printf 'DISTRIB_ID=ShepherdOS\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=%s\nDISTRIB_DESCRIPTION="ShepherdOS %s (%s)"\n' "$V" "$LC" "$V" "$C" > /etc/lsb-release
+
+# --- Themes: pick what the packages actually ship ---
+GTK=Adwaita; for t in ShepherdOS-Dark Orchis-Dark Orchis-Light; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTK=$t; break; }; done
+GTKD=Adwaita-dark; for t in ShepherdOS-Dark Orchis-Dark; do [ -d /usr/share/themes/$t/gtk-3.0 ] && { GTKD=$t; break; }; done
+XFWM=Default; for t in ShepherdOS-Dark $GTK Orchis-Dark; do [ -d /usr/share/themes/$t/xfwm4 ] && { XFWM=$t; break; }; done
+sed -i "s/@GTK_THEME@/$GTK/; s/@XFWM_THEME@/$XFWM/" /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml 2>/dev/null || true
+sed -i "s/@GTK_THEME_DARK@/$GTKD/" /etc/lightdm/slick-greeter.conf 2>/dev/null || true
+mkdir -p /etc/gtk-3.0 /etc/gtk-4.0
+printf '[Settings]\ngtk-theme-name=%s\ngtk-icon-theme-name=Papirus-Dark\ngtk-font-name=Inter 10\ngtk-application-prefer-dark-theme=true\n' "$GTK" > /etc/gtk-3.0/settings.ini
+cp /etc/gtk-3.0/settings.ini /etc/gtk-4.0/settings.ini
+
+# --- Teal folder icons (Papirus ships every folder color; point the defaults at teal) ---
+for d in /usr/share/icons/Papirus/*/places; do
+  [ -d "$d" ] || continue
+  for f in "$d"/folder-teal*.svg "$d"/user-teal-*.svg; do
+    [ -e "$f" ] || continue
+    b=$(basename "$f"); t=$(echo "$b" | sed 's/-teal//')
+    ln -sf "$b" "$d/$t"
+  done
+done
+for i in Papirus Papirus-Dark hicolor; do gtk-update-icon-cache -f /usr/share/icons/$i >/dev/null 2>&1 || true; done
+
+# --- Wallpaper default for anything using Debian's alternative ---
+update-alternatives --install /usr/share/images/desktop-base/desktop-background desktop-background /usr/share/backgrounds/shepherdos/default.png 100 >/dev/null 2>&1 || true
+update-alternatives --set desktop-background /usr/share/backgrounds/shepherdos/default.png >/dev/null 2>&1 || true
+
+# --- Dock defaults ---
+command -v dconf >/dev/null && dconf update || true
+
+# --- Boot splash (rebuild the startup image only when the theme changed) ---
+if command -v plymouth-set-default-theme >/dev/null; then
+  if [ "$(plymouth-set-default-theme 2>/dev/null)" != shepherdos ] || [ "${SHEPHERDOS_SPLASH_CHANGED:-0}" = 1 ]; then
+    plymouth-set-default-theme shepherdos || true
+    [ "${SHEPHERDOS_IN_BUILD:-0}" = 1 ] || update-initramfs -u >/dev/null 2>&1 || true
+  fi
+fi
+
+# --- Networking at boot, driver checks, update checks ---
+printf 'auto lo\niface lo inet loopback\n' > /etc/network/interfaces
+systemctl enable shepherdos-radios.service shepherdos-driver-scan.service NetworkManager.service shepherdos-update-check.timer >/dev/null 2>&1 || true
+[ -d /run/systemd/system ] && systemctl daemon-reload >/dev/null 2>&1 && systemctl start shepherdos-update-check.timer >/dev/null 2>&1 || true
+
+# --- Chromium is the default browser ---
+update-alternatives --set x-www-browser /usr/bin/chromium >/dev/null 2>&1 || true
+update-alternatives --set gnome-www-browser /usr/bin/chromium >/dev/null 2>&1 || true
+
+# --- Secure Boot: keep the signed shim copy in EFI/BOOT current when GRUB updates ---
+cat <<'DEB' | debconf-set-selections
+grub-efi-amd64 grub2/force_efi_extra_removable boolean true
+grub-efi-amd64 grub2/update_nvram boolean true
+DEB
+exit 0

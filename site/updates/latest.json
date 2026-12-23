@@ -1,0 +1,6 @@
+{
+ "version": "0.5.4",
+ "codename": "Numbers",
+ "date": "December 23, 2026",
+ "notes": "- New **Updates** app: ShepherdOS now checks for updates a few times a day, lets you know when one is ready, and installs it with one click, along with Debian security fixes.\n- Built-in apps that crash on start now try again in safe graphics mode, and tell you why if they still can't open.\n- Drivers & Hardware now spots Broadcom Wi-Fi cards that have no working driver, installs Broadcom's driver, and walks you through approving it when Secure Boot is on."
+}

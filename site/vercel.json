@@ -1,0 +1,12 @@
+{
+  "headers": [
+    {
+      "source": "/updates/(InRelease|Release|Release.gpg|Packages|Packages.gz|history.json|latest.json)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
+    },
+    {
+      "source": "/updates/(.*)\\.deb",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
+}

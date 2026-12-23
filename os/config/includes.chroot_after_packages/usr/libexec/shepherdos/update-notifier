@@ -1,0 +1,62 @@
+#!/usr/bin/python3
+"""Tells the signed-in person when updates are ready (runs in the background after login).
+
+Reads /var/lib/shepherdos/updates/state.json, which the shepherdos-update-check timer
+refreshes a few times a day. Shows one notification per new set of updates, and a
+reminder once a day while they wait.
+"""
+import json
+import os
+import subprocess
+import time
+
+STATE = "/var/lib/shepherdos/updates/state.json"
+SEEN = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "shepherdos", "updates-notified.json")
+
+
+def load(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def notify(title, body):
+    # --wait + --action: clicking "Install" (or the bubble) opens the Updates app
+    try:
+        r = subprocess.run(["notify-send", "-a", "ShepherdOS Updates", "-i", "shepherdos-updates", "-u", "normal",
+                            "--action=open=Install", "--action=default=Open", "--wait", title, body],
+                           capture_output=True, text=True, timeout=3600)
+        if r.stdout.strip() in ("open", "default"):
+            subprocess.Popen(["/usr/libexec/shepherdos/run-app", "shepherdos-updates", "shepherdos-updates"])
+    except Exception:
+        pass
+
+
+def main():
+    if os.path.exists("/run/live/medium"):
+        return
+    time.sleep(90)  # let the desktop settle after login
+    while True:
+        s = load(STATE, {})
+        seen = load(SEEN, {})
+        pkgs = s.get("packages", [])
+        new = s.get("shepherdos")
+        if pkgs:
+            key = f"{new}|{len(pkgs)}"
+            due = seen.get("key") != key or time.time() - seen.get("at", 0) > 86400
+            if due:
+                os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+                with open(SEEN, "w") as f:
+                    json.dump({"key": key, "at": time.time()}, f)
+                if new:
+                    notify(f"ShepherdOS {new} is ready", "A new version of ShepherdOS is ready to install. Click Install to see what's new.")
+                else:
+                    n = len(pkgs)
+                    notify(f"{n} update{'s' if n != 1 else ''} ready", "Security and system updates are ready to install.")
+        time.sleep(30 * 60)
+
+
+if __name__ == "__main__":
+    main()

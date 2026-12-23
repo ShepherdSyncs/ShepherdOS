@@ -1,0 +1,161 @@
+#!/usr/bin/python3
+"""ShepherdOS updates, run as root (by the daily timer, or by the Updates app through pkexec).
+
+  update-helper check     download the latest update lists; write /var/lib/shepherdos/updates/state.json
+  update-helper install   install every waiting update; progress lines go to stdout as
+                          PROGRESS <0-100> <message> / LOG <text> / DONE <ok|error> <restart 0|1>
+"""
+import json
+import re
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+STATE_DIR = "/var/lib/shepherdos/updates"
+STATE = os.path.join(STATE_DIR, "state.json")
+SOURCES = "/etc/apt/sources.list.d/shepherdos.sources"
+DEFAULT_URI = "https://shepherdos.shepherdsyncs.com/updates/"
+ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8", APT_LISTCHANGES_FRONTEND="none")
+INST = re.compile(r"^Inst (\S+)(?: \[([^\]]+)\])? \((\S+) ?(.*?)(?: \[[^\]]*\])?\)")
+APT_OPTS = ["-o", "DPkg::Lock::Timeout=300", "-o", "Dpkg::Options::=--force-confdef",
+            "-o", "Dpkg::Options::=--force-confold", "-o", "APT::Get::Always-Include-Phased-Updates=true"]
+
+
+def out(*parts):
+    print(" ".join(str(p) for p in parts), flush=True)
+
+
+def installed_version(pkg="shepherdos-desktop"):
+    r = subprocess.run(["dpkg-query", "-W", "-f=${Version}", pkg], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def os_version():
+    try:
+        return open("/usr/share/shepherdos/version").read().strip()
+    except OSError:
+        return None
+
+
+def upgradable():
+    """Packages a full upgrade would change: [{name, from, to, origin}]"""
+    r = subprocess.run(["apt-get", "-s", "-q", "full-upgrade"] + APT_OPTS, capture_output=True, text=True, env=ENV)
+    pkgs = []
+    for line in r.stdout.splitlines():
+        # Inst libfoo [1.0-1] (1.0-2 Debian-Security:13/stable-security [amd64])
+        m = INST.match(line)
+        if m:
+            pkgs.append({"name": m.group(1), "from": m.group(2), "to": m.group(3), "origin": m.group(4)})
+    return pkgs
+
+
+def updates_uri():
+    """The ShepherdOS update server named in the apt source, so release notes come from the same place."""
+    try:
+        for line in open(SOURCES):
+            if line.strip().startswith("URIs:"):
+                return line.split(":", 1)[1].split()[0].rstrip("/") + "/"
+    except OSError:
+        pass
+    return DEFAULT_URI
+
+
+def fetch_history():
+    try:
+        req = urllib.request.Request(updates_uri() + "history.json", headers={"User-Agent": "ShepherdOS-Updates"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.loads(r.read().decode())
+        if isinstance(data, list):
+            return data
+    except Exception:
+        pass
+    try:
+        return json.load(open(STATE)).get("history", [])
+    except Exception:
+        return []
+
+
+def check():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    r = subprocess.run(["apt-get", "-q", "update"] + APT_OPTS, capture_output=True, text=True, env=ENV)
+    online = r.returncode == 0 and "Err:" not in r.stdout
+    pkgs = upgradable()
+    sos = next((p for p in pkgs if p["name"] == "shepherdos-desktop"), None)
+    state = {
+        "checked": int(time.time()),
+        "online": online,
+        "error": "" if online else (r.stderr.strip().splitlines() or ["Couldn't reach the update servers"])[-1][:300],
+        "current": installed_version() or os_version(),
+        "shepherdos": sos["to"] if sos else None,
+        "packages": pkgs,
+        "restart_needed": os.path.exists("/run/reboot-required"),
+        "history": fetch_history(),
+    }
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(state, f, indent=1)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, STATE)
+    out("CHECKED", len(pkgs), state["shepherdos"] or "-")
+    return state
+
+
+def install():
+    out("PROGRESS", 1, "Getting the latest update list")
+    check()
+    before = {p["name"] for p in upgradable()}
+    if not before:
+        out("DONE", "ok", 0)
+        return 0
+    kernel_before = sorted(os.listdir("/boot")) if os.path.isdir("/boot") else []
+    rfd, wfd = os.pipe()
+    cmd = ["apt-get", "-y", "-q", "-o", f"APT::Status-Fd={wfd}", "full-upgrade"] + APT_OPTS
+    p = subprocess.Popen(cmd, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, pass_fds=(wfd,), text=True)
+    os.close(wfd)
+    import threading
+
+    def status_reader():
+        with os.fdopen(rfd) as st:
+            for line in st:
+                # dlstatus:<n>:<percent>:<msg>  pmstatus:<pkg>:<percent>:<msg>
+                parts = line.rstrip("\n").split(":", 3)
+                if len(parts) == 4 and parts[0] in ("dlstatus", "pmstatus"):
+                    try:
+                        pct = float(parts[2])
+                    except ValueError:
+                        continue
+                    overall = 2 + pct * 0.3 if parts[0] == "dlstatus" else 32 + pct * 0.66
+                    out("PROGRESS", int(overall), ("Downloading: " if parts[0] == "dlstatus" else "") + parts[3])
+    t = threading.Thread(target=status_reader, daemon=True)
+    t.start()
+    for line in p.stdout:
+        out("LOG", line.rstrip())
+    p.wait()
+    t.join(timeout=5)
+    ok = p.returncode == 0
+    if not ok:
+        subprocess.run(["dpkg", "--configure", "-a"], env=ENV, capture_output=True)
+    subprocess.run(["apt-get", "-y", "-q", "autoremove", "--purge"] + APT_OPTS, env=ENV, capture_output=True)
+    kernel_after = sorted(os.listdir("/boot")) if os.path.isdir("/boot") else []
+    restart = os.path.exists("/run/reboot-required") or kernel_before != kernel_after or \
+        any(n.startswith(("linux-image", "systemd", "libc6", "plymouth", "grub", "shim")) for n in before)
+    if restart:
+        open("/run/reboot-required", "a").close()
+    check()
+    out("PROGRESS", 100, "Updates installed" if ok else "Some updates didn't install")
+    out("DONE", "ok" if ok else "error", 1 if restart else 0)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        sys.exit("update-helper must run as root")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if cmd == "check":
+        check()
+    elif cmd == "install":
+        sys.exit(install())
+    else:
+        sys.exit("usage: update-helper check|install")

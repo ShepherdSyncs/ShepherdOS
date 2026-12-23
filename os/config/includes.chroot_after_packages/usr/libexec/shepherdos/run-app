@@ -1,0 +1,47 @@
+#!/bin/bash
+# Starts a built-in ShepherdOS app:  run-app <app-id> <command> [args...]
+# - Saves what the app prints to ~/.cache/shepherdos/<app-id>.log
+# - If the app crashes within 30 seconds, tries again in safe graphics mode
+#   (software drawing, no GPU in web views). That avoids crashes from graphics
+#   drivers on laptops with two graphics chips (Intel + NVIDIA). Once safe mode
+#   works for an app, it stays on for that app.
+# - If it still won't start, shows a notification with the error.
+ID="$1"; shift
+NAME=$(grep -m1 '^Name=' "/usr/share/applications/$ID.desktop" 2>/dev/null | cut -d= -f2-); NAME=${NAME:-$ID}
+DIR="${XDG_CACHE_HOME:-$HOME/.cache}/shepherdos"; mkdir -p "$DIR"
+LOG="$DIR/$ID.log"; SAFE="$DIR/$ID.safe-graphics"
+
+safe_env() {
+  export LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software QT_XCB_GL_INTEGRATION=none
+  export QTWEBENGINE_CHROMIUM_FLAGS="${QTWEBENGINE_CHROMIUM_FLAGS:+$QTWEBENGINE_CHROMIUM_FLAGS }--disable-gpu --disable-gpu-compositing"
+  export QT_MEDIA_BACKEND=ffmpeg
+}
+
+run() {
+  echo "=== $(date '+%F %T') starting $*${1:+ }$( [ -n "$SAFEMODE" ] && echo '(safe graphics)')" >> "$LOG"
+  START=$(date +%s)
+  "$@" > >(tee -a "$LOG") 2> >(tee -a "$LOG" >&2)
+  RC=$?
+  ELAPSED=$(( $(date +%s) - START ))
+  echo "=== exit $RC after ${ELAPSED}s" >> "$LOG"
+}
+
+# keep the log small
+[ -f "$LOG" ] && [ "$(stat -c %s "$LOG")" -gt 1000000 ] && tail -c 200000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+
+SAFEMODE=""; [ -f "$SAFE" ] && { safe_env; SAFEMODE=1; }
+run "$@"
+if [ "$RC" -ne 0 ] && [ "$ELAPSED" -lt 30 ] && [ -z "$SAFEMODE" ]; then
+  safe_env; SAFEMODE=1
+  run "$@"
+  if [ "$RC" -eq 0 ] || [ "$ELAPSED" -ge 30 ]; then touch "$SAFE"; fi
+fi
+if [ "$RC" -ne 0 ] && [ "$ELAPSED" -lt 30 ]; then
+  ERR=$(grep -v '^===' "$LOG" | grep -iE 'error|fail|cannot|could not|not found|abort|segmentation|traceback' | tail -n 3 | cut -c1-200)
+  [ -z "$ERR" ] && ERR=$(grep -v '^===' "$LOG" | tail -n 3 | cut -c1-200)
+  notify-send -u critical -i dialog-error -a "$NAME" "$NAME couldn't start" \
+    "${ERR:-It closed right away.}
+
+Details are saved in ~/.cache/shepherdos/$ID.log" 2>/dev/null || true
+fi
+exit "$RC"

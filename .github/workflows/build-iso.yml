@@ -46,9 +46,9 @@ jobs:
       - name: Build ISO
         run: |
           sudo mkdir -p /mnt/build
-          sudo cp -r os /mnt/build/
+          sudo cp -r os updates VERSION CODENAME /mnt/build/
           cd /mnt/build/os
-          sudo ./build.sh
+          sudo VERSION="$VERSION" ./build.sh
 
       - name: Publish release
         env:
@@ -63,6 +63,6 @@ jobs:
           if ! gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
               --title "ShepherdOS $VERSION" \
-              --notes "ShepherdOS $VERSION: Mac-style desktop, ShepherdSyncs built in, Firefox, LibreOffice, VLC, App Store and installer. Built on Debian 13. Needs a 64-bit PC with 4 GB memory and 20 GB disk. Install steps: https://shepherdos.shepherdsyncs.com"
+              --notes "ShepherdOS $VERSION: Mac-style desktop, ShepherdSyncs built in, Chromium, LibreOffice, VLC, App Store and installer. Built on Debian 13. Needs a 64-bit PC with 4 GB memory and 20 GB disk. Install steps: https://shepherdos.shepherdsyncs.com"
           fi
           gh release upload "v$VERSION" "$ISO" "$ISO.sha256" -R "$GITHUB_REPOSITORY" --clobber

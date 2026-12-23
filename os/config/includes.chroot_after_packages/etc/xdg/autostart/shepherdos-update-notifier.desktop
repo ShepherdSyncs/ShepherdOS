@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdOS update notifications
+Exec=/usr/libexec/shepherdos/update-notifier
+NoDisplay=true
+X-XFCE-Autostart-Override=true

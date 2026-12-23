@@ -2,7 +2,7 @@
 Type=Application
 Name=Install Google Chrome
 Comment=Download and install Google Chrome from Google
-Exec=shepherdos-get-chrome
+Exec=/usr/libexec/shepherdos/run-app shepherdos-get-chrome shepherdos-get-chrome
 Icon=web-browser
 Terminal=false
 Categories=Network;WebBrowser;

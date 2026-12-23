@@ -54,7 +54,26 @@ def pci_devices():
         devs.append({"bus": "PCI", "slot": d.get("Slot"), "category": category(cls), "class": cls,
                      "vendor": vendor, "vendor_id": vid.group(1) if vid else "", "device_id": did.group(1) if did else "",
                      "name": f"{vendor} {name}".strip(), "driver": d.get("Driver", ""), "ok": bool(d.get("Driver"))})
+        if devs[-1]["category"] == "Wi-Fi" and devs[-1]["ok"] and not has_wireless(d.get("Slot", "")):
+            # e.g. Broadcom cards held by the bcma/ssb bridge driver with no Wi-Fi driver on top
+            devs[-1]["ok"] = False
+            devs[-1]["driver"] += " (no Wi-Fi driver)"
     return devs
+
+
+def has_wireless(slot):
+    """True if the PCI device at slot has a working Wi-Fi interface (ieee80211 phy) under it."""
+    if not slot:
+        return True
+    base = f"/sys/bus/pci/devices/{slot if slot.count(':') == 2 else '0000:' + slot}"
+    if not os.path.isdir(base):
+        return True
+    for root, dirs, _files in os.walk(base, followlinks=False):
+        if "ieee80211" in dirs or os.path.basename(root) == "ieee80211":
+            return True
+        if root.count("/") - base.count("/") > 4:
+            dirs[:] = []
+    return False
 
 
 def usb_devices():
@@ -152,6 +171,26 @@ def suggestions(devs, fw):
     return out
 
 
+def notices():
+    out = []
+    pending = "/var/lib/shepherdos/mok-pending"
+    if os.path.exists(pending):
+        try:
+            r = subprocess.run(["mokutil", "--test-key", "/var/lib/dkms/mok.pub"], capture_output=True, text=True, timeout=10)
+            enrolled = "already enrolled" in (r.stdout + r.stderr)
+        except (OSError, subprocess.SubprocessError):
+            enrolled = False
+        if enrolled:
+            os.remove(pending)
+        else:
+            out.append({"title": "Restart to finish installing the driver",
+                        "text": "Secure Boot is on, so the PC needs to approve the new driver once. Restart the computer and watch the "
+                                "screen: a blue screen says \"Press any key to perform MOK management\" and only waits 10 seconds, "
+                                "so press the space bar right away. Then choose Enroll MOK, Continue and Yes, type the password "
+                                "shepherd, press Enter, and choose Reboot."})
+    return out
+
+
 def online():
     out = run(["nmcli", "-t", "networking", "connectivity"], timeout=10).strip()
     return out == "full"
@@ -163,6 +202,7 @@ def main():
     report = {"time": int(time.time()), "devices": devs, "firmware_missing": fw, "online": online(),
               "suggestions": suggestions(devs, fw),
               "problems": [d["name"] for d in devs if not d["ok"] and d["category"] in ("Wi-Fi", "Wired network", "Graphics", "Sound", "Bluetooth")]}
+    report["notices"] = notices()
     sig = json.dumps([report["firmware_missing"], report["problems"], [s["id"] for s in report["suggestions"] if not s["optional"]]])
     report["signature"] = hashlib.sha1(sig.encode()).hexdigest()[:12]
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

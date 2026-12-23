@@ -1,7 +1,10 @@
-os/chroot/
-os/binary/
-os/cache/
-os/.build/
+*.pyc
+__pycache__/
 os/*.iso
 os/*.sha256
+os/.build/
+os/binary/
+os/cache/
+os/chroot/
 os/config/packages.binary/*.deb
+updates/out/

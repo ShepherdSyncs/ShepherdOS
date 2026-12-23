@@ -22,4 +22,11 @@
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/shepherdos/install-chrome</annotate>
   </action>
+  <action id="com.shepherdsyncs.shepherdos.updates">
+    <description>Check for and install ShepherdOS updates</description>
+    <message>ShepherdOS needs your password to install updates.</message>
+    <icon_name>shepherdos-updates</icon_name>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/shepherdos/update-helper</annotate>
+  </action>
 </policyconfig>

@@ -1,0 +1,17 @@
+Date: Wed, 23 Dec 2026 19:59:56 +0000
+Description: ShepherdOS updates
+Label: ShepherdOS updates
+Origin: ShepherdOS
+Suite: ./
+MD5Sum:
+ 54dd2ab24b2c0a9515ed26c3f8af89ce             2191 Packages
+ 32600d262d0f81dc1f1168d9a061898e             1176 Packages.gz
+SHA1:
+ 38e5ebfc573d5a4e4610d5d036ed4ffd7226b29a             2191 Packages
+ 99b1403fd604f9451e468f44c830b30e1edeebeb             1176 Packages.gz
+SHA256:
+ 9fff72c19f1b7a6201ac0cf903cae28564983a1c83afb1f6e2ff75e83c6a8af0             2191 Packages
+ 1a38f84a3388e5835a7e9ba718564aa4e151897cc6e51a2e366011a0819dca17             1176 Packages.gz
+SHA512:
+ 96b02a20735d32c2d21ea0db61c6eaf85af9bd8c83b9840c7b2c480818a22c45ee3ce316927682570f8d1aa4992f1248b65dd7e16ff73de129ecaf4070b6b2ff             2191 Packages
+ a221fffb54e6f4df7d9ef5584d86bb4833af5b6b4ee975a9c1a038f7a9cca37cd6fba03764612bbedf8b6558f73ca6010c59c38ffac0a33871fccae3c22b1774             1176 Packages.gz

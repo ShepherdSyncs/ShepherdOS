@@ -2,7 +2,7 @@
 Type=Application
 Name=Drivers & Hardware
 Comment=See what hardware is working and install missing drivers
-Exec=shepherdos-drivers
+Exec=/usr/libexec/shepherdos/run-app shepherdos-drivers shepherdos-drivers
 Icon=shepherdos-drivers
 Terminal=false
 Categories=Settings;HardwareSettings;System;

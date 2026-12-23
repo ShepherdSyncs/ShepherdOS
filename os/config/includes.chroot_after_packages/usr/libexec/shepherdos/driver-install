@@ -26,6 +26,29 @@ EOF
   fi
 }
 
+secure_boot_key() {
+  # Drivers built on this computer (DKMS, e.g. Broadcom Wi-Fi, NVIDIA) are signed with
+  # this computer's own key. With Secure Boot on, the PC only loads them once that key
+  # is approved on the blue "MOK management" screen at the next restart.
+  command -v mokutil >/dev/null || return 0
+  mokutil --sb-state 2>/dev/null | grep -q "SecureBoot enabled" || return 0
+  KEY=/var/lib/dkms/mok.pub
+  [ -f "$KEY" ] || return 0
+  mokutil --test-key "$KEY" 2>&1 | grep -q "already enrolled" && return 0
+  H=$(mktemp); mokutil --generate-hash=shepherd > "$H"
+  if mokutil --import "$KEY" --hash-file "$H"; then
+    mkdir -p /var/lib/shepherdos; touch /var/lib/shepherdos/mok-pending
+    echo ""
+    echo "Secure Boot is on, so one more step is needed:"
+    echo "  1. Restart the computer and watch the screen."
+    echo "  2. A blue screen says 'Press any key to perform MOK management'. It only waits"
+    echo "     10 seconds, so press the space bar right away."
+    echo "  3. Choose Enroll MOK, then Continue, then Yes (arrow keys and Enter)."
+    echo "  4. Type the password  shepherd  and press Enter, then choose Reboot."
+  fi
+  rm -f "$H"
+}
+
 case "$1" in
   firmware)
     ensure_sources
@@ -42,6 +65,7 @@ case "$1" in
     echo "Checking for updates…"; apt-get update -q
     echo "Installing: $*"
     apt-get install -y -q "$@"
+    case " $* " in *-dkms*) secure_boot_key; modprobe wl 2>/dev/null || true ;; esac
     ;;
   *)
     echo "usage: driver-install firmware | packages PKG..." >&2; exit 2 ;;

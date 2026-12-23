@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for ShepherdOS and security updates a few times a day
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=6h
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

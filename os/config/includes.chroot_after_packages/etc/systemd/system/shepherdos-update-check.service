@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for ShepherdOS and security updates
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/shepherdos/update-helper check
+Nice=10
+IOSchedulingClass=idle

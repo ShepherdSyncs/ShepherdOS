@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Updates
+GenericName=ShepherdOS Updates
+Comment=Install new versions of ShepherdOS and security updates
+Exec=/usr/libexec/shepherdos/run-app shepherdos-updates shepherdos-updates
+Icon=shepherdos-updates
+Terminal=false
+Categories=Settings;System;
+Keywords=update;updates;upgrade;security;version;shepherdos;

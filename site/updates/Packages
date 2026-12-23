@@ -1,0 +1,20 @@
+Package: shepherdos-desktop
+Architecture: all
+Version: 0.5.4
+Priority: optional
+Section: misc
+Maintainer: ShepherdSyncs <updates@shepherdsyncs.com>
+Installed-Size: 24300
+Depends: python3, python3-pyqt6, libnotify-bin, policykit-1 | pkexec, apt
+Recommends: sudo, xorg, xfce4, xfce4-whiskermenu-plugin, xfce4-pulseaudio-plugin, xfce4-power-manager, xfce4-notifyd, xfce4-screenshooter, xfce4-taskmanager, xfce4-terminal, plank, thunar-archive-plugin, thunar-volman, gvfs-backends, file-roller, ristretto, mousepad, catfish, menulibre, mugshot, lightdm, slick-greeter, orchis-gtk-theme, papirus-icon-theme, fonts-inter, fonts-noto-color-emoji, fonts-dejavu, fonts-liberation2, network-manager-gnome, blueman, pipewire-audio, pavucontrol, cups, system-config-printer, firmware-linux-free, firmware-linux-nonfree, firmware-misc-nonfree, firmware-iwlwifi, firmware-realtek, firmware-atheros, intel-microcode, amd64-microcode, spice-vdagent, open-vm-tools-desktop, qemu-guest-agent, chromium, libreoffice-writer, libreoffice-calc, libreoffice-impress, libreoffice-gtk3, vlc, gnome-software, gnome-disk-utility, gparted, htop, curl, plymouth, plymouth-themes, python3-pyqt6, python3-pyqt6.qtmultimedia, firmware-amd-graphics, firmware-brcm80211, firmware-intel-sound, firmware-sof-signed, firmware-mediatek, firmware-libertas, firmware-ti-connectivity, firmware-bnx2, firmware-bnx2x, firmware-intel-graphics, dconf-cli, python3-pyqt6.qtwebengine, libnotify-bin, isenkram-cli, nvidia-detect, pciutils, usbutils, wireless-regdb, wpasupplicant, iw, rfkill, mate-polkit, ffmpeg, python3-aiohttp, python3-qrcode, fonts-montserrat
+Filename: ./shepherdos-desktop_0.5.4_all.deb
+Size: 5706140
+MD5sum: dd9283f60408ed25480bc04906b647cc
+SHA1: f79e565dc19f7f6ac05f4a4c56ca325d1c726280
+SHA256: a95ab967cb1940451b16c49ee56cf34703bc36fd02919c1e8e892405a6b32705
+SHA512: cde1034be8c04e2ff901b8cf51caf646cf0c9e94ee42a1a8f700f45c88e4be69bd1f5729c12d61d8980913b73ba21a15fcfac2f5c378d2037e832e39ecea8a12
+Homepage: https://shepherdos.shepherdsyncs.com
+Description: ShepherdOS 0.5.4 (Numbers) desktop
+ ShepherdOS apps (ShepherdPresents, ShepherdStream, ShepherdSyncs, Drivers,
+ Updates), themes, settings and system setup.
+
