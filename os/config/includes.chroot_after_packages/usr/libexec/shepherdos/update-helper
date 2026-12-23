@@ -53,13 +53,19 @@ def upgradable():
 
 def updates_uri():
     """The ShepherdOS update server named in the apt source, so release notes come from the same place."""
+    uri, suite = None, ""
     try:
         for line in open(SOURCES):
-            if line.strip().startswith("URIs:"):
-                return line.split(":", 1)[1].split()[0].rstrip("/") + "/"
+            k, _, v = line.strip().partition(":")
+            if k == "URIs" and v.split():
+                uri = v.split()[0].rstrip("/") + "/"
+            elif k == "Suites" and v.split():
+                suite = v.split()[0].strip("/")
     except OSError:
         pass
-    return DEFAULT_URI
+    if not uri:
+        return DEFAULT_URI
+    return uri + (suite + "/" if suite and suite != "." else "")
 
 
 def fetch_history():

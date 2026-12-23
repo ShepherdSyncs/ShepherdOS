@@ -1,27 +1,31 @@
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA512
 
-Date: Wed, 23 Dec 2026 19:59:56 +0000
+Date: Wed, 23 Dec 2026 20:09:33 +0000
 Description: ShepherdOS updates
 Label: ShepherdOS updates
 Origin: ShepherdOS
-Suite: ./
+Suite: updates
 MD5Sum:
- 54dd2ab24b2c0a9515ed26c3f8af89ce             2191 Packages
- 32600d262d0f81dc1f1168d9a061898e             1176 Packages.gz
+ ab7b2e1cf9a94ca302437449a4b00869             2197 Packages
+ 82cd60a035fb3ca9ff15f2425a7c5be2             1175 Packages.gz
+ c924ef012f4344f10afe401a2b713021              919 Release
 SHA1:
- 38e5ebfc573d5a4e4610d5d036ed4ffd7226b29a             2191 Packages
- 99b1403fd604f9451e468f44c830b30e1edeebeb             1176 Packages.gz
+ 495f2b8d85873f9619675f18b692c4efdf0e0e55             2197 Packages
+ f84dfa3158266c984b71932eca08589343623883             1175 Packages.gz
+ 20b9b06124a5904969f631f1f8839675bb873d09              919 Release
 SHA256:
- 9fff72c19f1b7a6201ac0cf903cae28564983a1c83afb1f6e2ff75e83c6a8af0             2191 Packages
- 1a38f84a3388e5835a7e9ba718564aa4e151897cc6e51a2e366011a0819dca17             1176 Packages.gz
+ 9a7988f2d472ab6c70a45aa19926a5e7f3bd00ec1149013654c529effb076ca0             2197 Packages
+ d00f363212232e8c4262fe326ab5413e66748e471e08ef4741153f071dbc48c4             1175 Packages.gz
+ 86e80ef44022158e058e86ed1f5d597020776251bdb138b2801f0aede30b89a6              919 Release
 SHA512:
- 96b02a20735d32c2d21ea0db61c6eaf85af9bd8c83b9840c7b2c480818a22c45ee3ce316927682570f8d1aa4992f1248b65dd7e16ff73de129ecaf4070b6b2ff             2191 Packages
- a221fffb54e6f4df7d9ef5584d86bb4833af5b6b4ee975a9c1a038f7a9cca37cd6fba03764612bbedf8b6558f73ca6010c59c38ffac0a33871fccae3c22b1774             1176 Packages.gz
+ 8f3ee46c939f82327198458bf24880fde550ccaeed92058d4f5aaf0f4ee7bcc430b46a48c9b966d48cc4844ec6947cbb593c57b1d4c9f7310031fb606639135b             2197 Packages
+ f20202e647fa1dca1e944b81c0c50f08abc37adfe46f58004e757fcadf30a4eac977c0e52c70e6f522d5813d138dce08843a74fd43c4fde8a4e70dc9e1ef86f7             1175 Packages.gz
+ e9244ccfffb796608fb580518e26177b74b53b46b6e30fc266f95a02736171428574894259bd9b8cd5f516f46ab8af182d282507f05ac3c1d07b8b57fa460c25              919 Release
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQRybR6s0+UzKeu0X/4+ygKPRPiuCgUCaywoPAAKCRA+ygKPRPiu
-Cmg4AP9MMT4VgCvkkjgFj90Cn3TAjTNslT6XJpgrf++YkVadewEA+Wg94p7BFxCy
-CllBHqCBUdcXN0sEk8yOmPbB+o0gKAg=
-=n5TV
+iHUEARYKAB0WIQRybR6s0+UzKeu0X/4+ygKPRPiuCgUCaywqfQAKCRA+ygKPRPiu
+CpPuAP9CCTf98gS6Kq13Zl7FkbAOlKlGtCetmvPIwZ/2eXUaBwD+LH6rJF7WJSik
+yW12Fr0lu9kajpfK8yWS310J4NADggM=
+=KaZA
 -----END PGP SIGNATURE-----

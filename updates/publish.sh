@@ -39,11 +39,14 @@ json.dump(hist[:30], open(path, "w"), indent=1)
 json.dump(hist[0], open(path.replace("history.json", "latest.json"), "w"), indent=1)
 PY
 
+# flat repository: computers use  URIs: https://shepherdos.shepherdsyncs.com/  Suites: updates/
+# so package paths in Packages are relative to the site root (updates/<file>.deb)
+cd "$R/.."
+apt-ftparchive packages updates > updates/Packages
 cd "$R"
-apt-ftparchive packages . > Packages
 gzip -9nkf Packages
 apt-ftparchive -o APT::FTPArchive::Release::Origin=ShepherdOS -o APT::FTPArchive::Release::Label="ShepherdOS updates" \
-  -o APT::FTPArchive::Release::Suite=./ -o APT::FTPArchive::Release::Description="ShepherdOS updates" release . > Release.tmp
+  -o APT::FTPArchive::Release::Suite=updates -o APT::FTPArchive::Release::Description="ShepherdOS updates" release . > Release.tmp
 mv Release.tmp Release
 rm -f InRelease Release.gpg
 gpg --batch --yes -u "$KEY" --clearsign -o InRelease Release
