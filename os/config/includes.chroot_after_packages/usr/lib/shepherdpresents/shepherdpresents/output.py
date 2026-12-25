@@ -231,7 +231,7 @@ class ConfidenceWindow(QWidget):
         p.setFont(font(54, True)); p.setPen(QColor("#D4A843"))
         label = (self.current or {}).get("label", "") or "Waiting for the first slide"
         p.drawText(QRectF(pad, pad * 0.6, W * 0.6, 80 * u), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), label)
-        now = time.strftime("%-I:%M %p")
+        now = time.strftime("%I:%M %p").lstrip("0")
         p.setFont(font(64, True)); p.setPen(QColor("white"))
         p.drawText(QRectF(W * 0.55, pad * 0.6, W * 0.45 - pad, 80 * u), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), now)
         if self.started:

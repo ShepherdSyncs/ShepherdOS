@@ -3,17 +3,18 @@ import datetime as dt
 import os
 import shutil
 import sys
+import time
 
-from PyQt6.QtCore import QSize, Qt, QTimer, QRectF
+from PyQt6.QtCore import QProcess, QSize, Qt, QTimer, QRectF
 from PyQt6.QtGui import QAction, QColor, QFont, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFileDialog,
     QFontComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter,
-    QStatusBar, QTableWidget, QTableWidgetItem, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget,
+    QStatusBar, QTableWidget, QTableWidgetItem, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QMenu,
 )
 
-from . import model, render
+from . import account_ui, cloud, model, render
 from .model import Context, Service, ServiceItem, Song, SYSTEM_DATA, USER_DATA, VIDEO_EXT, IMAGE_EXT
 from .output import ConfidenceWindow, OutputWindow, SlideView, VideoBackground, auto_screens, place_on_screen
 
@@ -340,8 +341,12 @@ class CCLIReport(QDialog):
 
 # ------------------------------------------------------------------ main window
 class Main(QMainWindow):
-    def __init__(self):
+    def __init__(self, account=None):
         super().__init__()
+        self.account = account
+        self.store = model.CLOUD
+        self._syncing = False
+        self._pending_lock = None
         self.ctx = Context()
         self.setWindowTitle(APP); self.setWindowIcon(QIcon.fromTheme("shepherdpresents"))
         self.resize(1600, 960)
@@ -356,6 +361,9 @@ class Main(QMainWindow):
         self._load_logo()
         self._open_last()
         self.statusBar().showMessage("Ready. Click a slide to put it on screen. Space or → for next, ← for previous.")
+        if self.store is not None:
+            self.sync_timer = QTimer(self); self.sync_timer.setInterval(20000); self.sync_timer.timeout.connect(self._sync)
+            self.sync_timer.start(); QTimer.singleShot(500, lambda: self._sync(manual=True))
 
     # ---------- layout
     def _build_ui(self):
@@ -378,8 +386,31 @@ class Main(QMainWindow):
         self.a_logo = act("Logo", "emblem-favorite", lambda c: self.set_state("logo", c), "L", True, "Show your church logo (L)")
         tb.widgetForAction(self.a_black).setObjectName("danger")
         spacer = QWidget(); spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred); tb.addWidget(spacer)
-        act("CCLI report", "x-office-spreadsheet", self.ccli_report)
-        act("Settings", "preferences-system", self.open_settings, "Ctrl+,")
+        self.a_ccli = act("CCLI report", "x-office-spreadsheet", self.ccli_report)
+        self.a_settings = act("Settings", "preferences-system", self.open_settings, "Ctrl+,")
+        self._toolbar = tb
+        if self.account is not None and self.account.signed_in:
+            self.sync_label = QLabel(""); self.sync_label.setObjectName("hint")
+            name = self.account.church_name or "Church"
+            ab = QToolButton(); ab.setText(f"{name[:22] + '…' if len(name) > 23 else name}  ▾")
+            ab.setIcon(QIcon.fromTheme("avatar-default")); ab.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            ab.setToolTip(f"Signed in as {self.account.user_name}")
+            ab.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            m = QMenu(ab)
+            who = m.addAction(f"{self.account.user_name} · {self.account.church_name}"); who.setEnabled(False)
+            acc = self.account.access
+            if acc.get("mode") == "trial" and acc.get("trial_ends"):
+                try:
+                    ends = dt.datetime.fromisoformat(acc["trial_ends"].replace("Z", "+00:00")).date()
+                    t = m.addAction(f"Free trial until {ends:%B} {ends.day}"); t.setEnabled(False)
+                except ValueError:
+                    pass
+            m.addSeparator()
+            m.addAction("Sync now", lambda: self._sync(manual=True))
+            m.addAction("Edit songs and media on ShepherdSyncs…", lambda: account_ui.open_url(cloud.WEBSITE + "/presents"))
+            m.addSeparator()
+            m.addAction("Sign out", self._sign_out)
+            ab.setMenu(m); tb.addWidget(ab)
 
         # library (left)
         self.lib = QTabWidget()
@@ -476,6 +507,8 @@ class Main(QMainWindow):
         split.setChildrenCollapsible(False)
         self.setCentralWidget(split)
         self.setStatusBar(QStatusBar())
+        if hasattr(self, "sync_label"):
+            self.statusBar().addPermanentWidget(self.sync_label)
         self._fill_songs(); self._fill_media()
 
     # ---------- library: songs
@@ -566,7 +599,8 @@ class Main(QMainWindow):
     def _fill_media(self):
         self.media_list.clear()
         files = (model.list_media(os.path.join(SYSTEM_DATA, "backgrounds")) + model.list_media(os.path.join(SYSTEM_DATA, "loops"))
-                 + model.list_media(os.path.join(USER_DATA, "media")))
+                 + model.list_media(os.path.join(USER_DATA, "media"))
+                 + (self.store.media_files() if self.store is not None else []))
         files = [f for f in files if not (f.lower().endswith(".jpg") and os.path.exists(os.path.splitext(f)[0] + ".mp4"))]
         for f in files:
             it = QListWidgetItem(QIcon(media_thumb(f)), os.path.splitext(os.path.basename(f))[0])
@@ -600,6 +634,16 @@ class Main(QMainWindow):
     def media_import(self):
         paths, _ = QFileDialog.getOpenFileNames(self, "Add pictures or videos", os.path.expanduser("~"),
                                                 "Pictures and videos (" + " ".join("*" + e for e in IMAGE_EXT + VIDEO_EXT) + ")")
+        if paths and self.store is not None:
+            self.statusBar().showMessage(f"Uploading {len(paths)} file(s) to {self.account.church_name}…")
+            syncer = cloud.Syncer(self.account, self.store, self.ctx.songs.get)
+            def up():
+                return [syncer.upload_media(p) for p in paths]
+            def done(_, err):
+                self._fill_media()
+                self.statusBar().showMessage(str(err) if err else "Uploaded. It's on every computer at your church now.", 8000)
+            self._up_bg = account_ui.Bg(up, done, self)
+            return
         for p in paths:
             shutil.copy2(p, os.path.join(USER_DATA, "media", os.path.basename(p)))
         if paths: self._fill_media()
@@ -628,7 +672,7 @@ class Main(QMainWindow):
         if i < 0: return
         it = self.service.items[i]
         if it.kind == "song":
-            s = self.ctx.songs.songs.get(it.data.get("song_id"))
+            s = self.ctx.songs.get(it.data.get("song_id"))
             if s: self.edit_song(s)
         elif it.kind == "announcements":
             if AnnouncementsEditor(self.ctx, it, self).exec():
@@ -681,7 +725,13 @@ class Main(QMainWindow):
     def _changed(self, rebuild=True):
         self._refresh_service()
         try:
-            self.service.save(os.path.join(USER_DATA, "last.spservice")) if not self.service.path else self.service.save()
+            if self.service.cloud:
+                self.service.save()
+                with self.store.lock:
+                    self.store.state["last_service"] = self.service.id
+                    self.store.save_state()
+            else:
+                self.service.save(os.path.join(USER_DATA, "last.spservice")) if not self.service.path else self.service.save()
         except OSError:
             pass
 
@@ -715,7 +765,7 @@ class Main(QMainWindow):
         self.state = "normal"
         self._present()
         if item.kind == "song":
-            self.ctx.usage.record(self.ctx.songs.songs.get(item.data.get("song_id")))
+            self.ctx.usage.record(self.ctx.songs.get(item.data.get("song_id")))
         if item.kind == "announcements" and len(slides) > 1:
             self.loop_timer.start(int(item.data.get("seconds", 8)) * 1000)
             self.loop_label.setText(f"Looping every {item.data.get('seconds', 8)} s")
@@ -792,6 +842,16 @@ class Main(QMainWindow):
     def clear_stage(self):
         self.stage_msg.clear(); self.send_stage()
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        # on laptop screens, show the less-used toolbar buttons as icons only
+        narrow = self.width() < 1500
+        for a in (getattr(self, "a_ccli", None), getattr(self, "a_settings", None), getattr(self, "a_logo", None)):
+            w = self._toolbar.widgetForAction(a) if a is not None and hasattr(self, "_toolbar") else None
+            if w is not None:
+                w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if narrow else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+                w.setToolTip(a.text())
+
     def _fit_to(self, home, fill, tries=4):
         """Keep this window inside `home`. With fill, make it cover the screen's free area."""
         a = home.availableGeometry()
@@ -814,6 +874,8 @@ class Main(QMainWindow):
             QTimer.singleShot(400, lambda: self._fit_to(home, fill, tries - 1))
 
     def toggle_output(self, on):
+        if not on and self._pending_lock:
+            QTimer.singleShot(300, lambda: self._lost_access(self._pending_lock))
         if not on:
             self.output.hide(); self.confidence.hide(); return
         n = len(QGuiApplication.screens())
@@ -875,15 +937,28 @@ class Main(QMainWindow):
         self.loop_timer.stop(); self._present(); self._changed()
 
     def open_service(self):
+        if self.store is not None:
+            d = account_ui.ServicePicker(self.store, self)
+            if not d.exec(): return
+            if d.chosen:
+                self._load_cloud_service(d.chosen); return
         p, _ = QFileDialog.getOpenFileName(self, "Open service", os.path.join(USER_DATA, "services"), "Services (*.spservice)")
         if p:
             try:
                 self.service = Service.load(p)
             except (OSError, ValueError) as e:
                 QMessageBox.warning(self, APP, f"Couldn't open that service: {e}"); return
+            if self.store is not None:     # an imported file becomes one of the church's services
+                import uuid as _uuid
+                self.service.id, self.service.base, self.service.path = str(_uuid.uuid4()), None, None
+                self._changed()
             self.live = {"item": None, "slides": [], "index": -1}; self._refresh_service()
 
     def save_service(self):
+        if self.service.cloud:
+            self._changed(); self._sync(manual=True)
+            self.statusBar().showMessage(f"Saved to {self.account.church_name}. It syncs to every computer.", 5000)
+            return
         if not self.service.path or self.service.path.endswith("last.spservice"):
             p, _ = QFileDialog.getSaveFileName(self, "Save service", os.path.join(USER_DATA, "services",
                                                f"{self.service.date} {model.slugify(self.service.name)}.spservice"), "Services (*.spservice)")
@@ -893,7 +968,37 @@ class Main(QMainWindow):
             self.service.save()
         self.statusBar().showMessage(f"Saved {os.path.basename(self.service.path)}", 4000)
 
+    def _load_cloud_service(self, sid, keep_live=False):
+        try:
+            svc = Service.load(self.store.service_path(sid))
+        except (OSError, ValueError):
+            return False
+        old_live = self.live
+        self.service = svc
+        if keep_live and old_live["item"] is not None and old_live["item"] < len(svc.items):
+            self.live = old_live
+            self.live["slides"] = svc.items[old_live["item"]].slides(self.ctx)
+            self.live["index"] = min(self.live["index"], len(self.live["slides"]) - 1)
+        else:
+            self.live = {"item": None, "slides": [], "index": -1}
+        with self.store.lock:
+            self.store.state["last_service"] = sid; self.store.save_state()
+        self._refresh_service()
+        if self.service.items and self.svc_list.currentRow() < 0: self.svc_list.setCurrentRow(0)
+        return True
+
     def _open_last(self):
+        if self.store is not None:
+            sid = self.store.state.get("last_service")
+            if sid and self._load_cloud_service(sid):
+                return
+            today = dt.date.today().isoformat()
+            upcoming = [x for x in self.store.services() if x[2] >= today]
+            if upcoming and self._load_cloud_service(upcoming[-1][0]):
+                return
+            self.service = Service()
+            self.service.date = (dt.date.today() + dt.timedelta(days=(6 - dt.date.today().weekday()) % 7)).isoformat()
+            self._refresh_service(); return
         last = os.path.join(USER_DATA, "last.spservice")
         if os.path.exists(last):
             try:
@@ -919,6 +1024,77 @@ class Main(QMainWindow):
             ServiceItem("song", song_id="pd-doxology"),
         ]
         return s
+
+    # ---------- cloud sync
+    def _set_sync(self, text):
+        if hasattr(self, "sync_label"):
+            self.sync_label.setText(text)
+
+    def _sync(self, manual=False):
+        if self.store is None or self._syncing:
+            return
+        self._syncing = True
+        if manual: self._set_sync("Syncing…")
+        syncer = cloud.Syncer(self.account, self.store, self.ctx.songs.get)
+        self._sync_bg = account_ui.Bg(syncer.run, self._synced, self)
+
+    def _synced(self, changed, err):
+        self._syncing = False
+        if err:
+            code = getattr(err, "code", "")
+            if code in ("locked", "not_allowed", "signed_out"):
+                self._lost_access(code)
+            else:
+                self._set_sync("Offline · changes sync later")
+            return
+        self.account.data["checked_at"] = time.time(); self.account.save()
+        self._set_sync("Synced " + dt.datetime.now().strftime("%I:%M %p").lstrip("0"))
+        if changed.get("songs") or changed.get("deleted") or changed.get("pushed"):
+            self.ctx.songs.reload(); self._fill_songs()
+        if changed.get("media") or changed.get("deleted"):
+            self._fill_media()
+        sid = self.service.id
+        placeholder = not self.service.items and not os.path.exists(self.store.service_path(sid or "-"))
+        if placeholder and changed.get("services"):
+            today = dt.date.today().isoformat()
+            upcoming = [x for x in self.store.services() if x[2] >= today] or self.store.services()
+            if upcoming:
+                self._load_cloud_service((upcoming[-1] if upcoming[-1][2] >= today else upcoming[0])[0])
+                self.statusBar().showMessage(f"Opened {self.service.name} from {self.account.church_name}.", 6000)
+                return
+        if sid and sid in changed.get("services", []) and sid not in self.store.state["dirty_services"]:
+            self._load_cloud_service(sid, keep_live=True)
+            if self.live["item"] is not None: self._present()
+            self.statusBar().showMessage("This service was updated on another computer.", 6000)
+        elif changed.get("songs") or changed.get("deleted"):
+            self._refresh_service()
+
+    def _lost_access(self, code):
+        self.sync_timer.stop()
+        msg = {"locked": "Your church's ShepherdPresents trial has ended.",
+               "not_allowed": "Your account no longer has ShepherdPresents access.",
+               "signed_out": "This computer was signed out of ShepherdSyncs."}[code]
+        if code == "locked":
+            self.account.data["access"] = {"allowed": False, "mode": "locked"}; self.account.save()
+        self._set_sync("Not syncing")
+        if self.a_output.isChecked():
+            # never interrupt a service in progress
+            self.statusBar().showMessage(msg + " You can finish this service; ShepherdPresents will ask when you're done.")
+            self._pending_lock = code
+            return
+        QMessageBox.information(self, APP, msg)
+        self._restart()
+
+    def _sign_out(self):
+        if QMessageBox.question(self, APP, f"Sign out of {self.account.church_name} on this computer?") != QMessageBox.StandardButton.Yes:
+            return
+        self.account.sign_out(); self._restart()
+
+    def _restart(self):
+        self.close()
+        args = sys.argv[1:] if getattr(sys, "frozen", False) else ["-m", "shepherdpresents"] + sys.argv[1:]
+        QProcess.startDetached(sys.executable, args)
+        QApplication.instance().quit()
 
     # ---------- dialogs
     def open_settings(self):
@@ -951,9 +1127,27 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP); app.setDesktopFileName("shepherdpresents")
     app.setWindowIcon(QIcon.fromTheme("shepherdpresents"))
+    # Windows and Mac: fonts and icon bundled with the app (ShepherdOS has them installed)
+    fonts = os.environ.get("SP_FONTS_DIR")
+    if fonts and os.path.isdir(fonts):
+        from PyQt6.QtGui import QFontDatabase
+        for fn in os.listdir(fonts):
+            if fn.lower().endswith((".ttf", ".otf")):
+                QFontDatabase.addApplicationFont(os.path.join(fonts, fn))
+    if os.environ.get("SP_APP_ICON") and os.path.exists(os.environ["SP_APP_ICON"]):
+        app.setWindowIcon(QIcon(os.environ["SP_APP_ICON"]))
     app.setStyleSheet(STYLE)
     f = QFont("Inter"); f.setPointSize(10); app.setFont(f)
-    w = Main(); app.installEventFilter(w)
+    # ShepherdPresents requires a church's ShepherdSyncs account (and keeps working offline for a while).
+    account = cloud.Account()
+    if not account_ui.gate(account):
+        sys.exit(0)
+    model.CLOUD = cloud.Store(account.church_id)
+    n = cloud.import_local_library(model.CLOUD, account.church_id)
+    if n:
+        QMessageBox.information(None, APP, f"Copied {n} song(s) and service(s) from this computer into "
+                                f"{account.church_name}'s account, so your team has them everywhere.")
+    w = Main(account); app.installEventFilter(w)
     g = app.primaryScreen().availableGeometry()
     if g.width() < 1640 or g.height() < 1000:
         w.showMaximized()          # laptop screens (1366×768, 1280×800, ...)

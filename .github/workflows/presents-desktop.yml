@@ -1,0 +1,176 @@
+# Builds ShepherdPresents for Windows and Mac and publishes them as a GitHub release
+# ("presents-<version>"), which shepherdos.shepherdsyncs.com/presents links to.
+# Run it from the Actions tab (or `gh workflow run presents-desktop.yml -f version=1.0.0`).
+name: ShepherdPresents for Windows and Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 1.0.0"
+        required: true
+      publish:
+        description: "Publish as a GitHub release (off = test build only; files stay on the run page)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  SP_SRC: os/config/includes.chroot_after_packages/usr/lib/shepherdpresents
+  SP_DATA: os/config/includes.chroot_after_packages/usr/share/shepherdpresents
+  SP_ICON: os/config/includes.chroot_after_packages/usr/share/icons/hicolor/scalable/apps/shepherdpresents.svg
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: macos-latest          # Apple silicon (M1 and newer)
+            target: mac-apple-silicon
+          - os: macos-15-intel        # Intel Macs
+            target: mac-intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "PyQt6>=6.7" certifi pyinstaller pillow cairosvg
+
+      - name: Fonts and icon
+        shell: bash
+        run: |
+          mkdir -p build/fonts
+          curl -fsSL -o inter.zip https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip
+          python -c "import zipfile; z=zipfile.ZipFile('inter.zip'); [z.extract(n, 'interzip') for n in z.namelist() if n.endswith(('Inter-Regular.ttf','Inter-Medium.ttf','Inter-SemiBold.ttf','Inter-Bold.ttf')) or n.endswith('InterVariable.ttf')]"
+          find interzip -name "*.ttf" -exec cp {} build/fonts/ \;
+          for w in Regular SemiBold Bold; do
+            curl -fsSL -o "build/fonts/Montserrat-$w.ttf" "https://github.com/JulietaUla/Montserrat/raw/master/fonts/ttf/Montserrat-$w.ttf" || true
+          done
+          ls build/fonts
+          python - <<'PY'
+          import cairosvg, os
+          from PIL import Image
+          cairosvg.svg2png(url=os.environ["SP_ICON"], write_to="build/shepherdpresents.png", output_width=1024, output_height=1024)
+          im = Image.open("build/shepherdpresents.png")
+          im.save("build/shepherdpresents.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+          os.makedirs("build/icon.iconset", exist_ok=True)
+          for s in (16, 32, 128, 256, 512):
+              im.resize((s, s)).save(f"build/icon.iconset/icon_{s}x{s}.png")
+              im.resize((s * 2, s * 2)).save(f"build/icon.iconset/icon_{s}x{s}@2x.png")
+          PY
+
+      - name: Mac icon
+        if: runner.os == 'macOS'
+        run: iconutil -c icns build/icon.iconset -o build/shepherdpresents.icns
+
+      - name: Build app
+        shell: bash
+        run: |
+          SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
+          ICON=build/shepherdpresents.ico; [ "$RUNNER_OS" = "macOS" ] && ICON=build/shepherdpresents.icns
+          pyinstaller --noconfirm --windowed --name ShepherdPresents \
+            --icon "$ICON" \
+            --paths "$SP_SRC" \
+            --collect-submodules shepherdpresents \
+            --collect-data certifi \
+            --add-data "$SP_DATA${SEP}data" \
+            --add-data "build/fonts${SEP}fonts" \
+            --add-data "build/shepherdpresents.png${SEP}." \
+            --osx-bundle-identifier com.shepherdsyncs.shepherdpresents \
+            packaging/presents/sp_main.py
+
+      - name: Smoke test (imports and data)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, os.environ["SP_SRC"])
+          os.environ["SP_SYSTEM_DATA"] = os.environ["SP_DATA"]
+          from shepherdpresents import model, cloud, account_ui
+          lib = model.SongLibrary(); assert len(lib.songs) >= 10, len(lib.songs)
+          b = model.Bible(); print("songs", len(lib.songs), "| John 3:16:", b.passage("John 3:16", "KJV")[0][:40] if hasattr(b, "passage") else "ok")
+          print("user data:", model.USER_DATA)
+          PY
+
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y | Out-Null
+          $v = "${{ inputs.version }}"
+          @"
+          [Setup]
+          AppId={{6C3B8A2E-5D2F-4F7B-9B8E-2B7E5C1A9D41}
+          AppName=ShepherdPresents
+          AppVersion=$v
+          AppPublisher=ShepherdSyncs
+          AppPublisherURL=https://shepherdsyncs.com
+          DefaultDirName={autopf}\ShepherdPresents
+          DefaultGroupName=ShepherdPresents
+          DisableProgramGroupPage=yes
+          OutputDir=dist
+          OutputBaseFilename=ShepherdPresents-Setup
+          SetupIconFile=build\shepherdpresents.ico
+          UninstallDisplayIcon={app}\ShepherdPresents.exe
+          Compression=lzma2
+          SolidCompression=yes
+          ArchitecturesInstallIn64BitMode=x64compatible
+          PrivilegesRequiredOverridesAllowed=dialog
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+          [Files]
+          Source: "dist\ShepherdPresents\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+          [Icons]
+          Name: "{group}\ShepherdPresents"; Filename: "{app}\ShepherdPresents.exe"
+          Name: "{autodesktop}\ShepherdPresents"; Filename: "{app}\ShepherdPresents.exe"; Tasks: desktopicon
+          [Run]
+          Filename: "{app}\ShepherdPresents.exe"; Description: "Open ShepherdPresents"; Flags: nowait postinstall skipifsilent
+          "@ | Set-Content -Encoding UTF8 installer.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item dist\ShepherdPresents-Setup.exe out\ShepherdPresents-Setup.exe
+
+      - name: Mac disk image
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dmg out
+          cp -R dist/ShepherdPresents.app dmg/
+          ln -s /Applications dmg/Applications
+          # ad-hoc signature so Apple silicon will run it (not notarized: first open needs right-click → Open)
+          codesign --force --deep --sign - dmg/ShepherdPresents.app
+          hdiutil create -volname ShepherdPresents -srcfolder dmg -ov -format UDZO "out/ShepherdPresents-${{ matrix.target }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: out/*
+
+  release:
+    needs: build
+    if: ${{ !cancelled() && inputs.publish }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -R files
+          tag="presents-${{ inputs.version }}"
+          gh release create "$tag" -R "${{ github.repository }}" --title "ShepherdPresents ${{ inputs.version }} for Windows and Mac" \
+            --notes "ShepherdPresents for Windows and Mac. Sign in with your church's ShepherdSyncs account. Download from https://shepherdos.shepherdsyncs.com/presents" \
+            files/*/* || gh release upload "$tag" -R "${{ github.repository }}" --clobber files/*/*
