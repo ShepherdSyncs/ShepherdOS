@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "PyQt6>=6.7" certifi pyinstaller pillow cairosvg
+          python -m pip install "PyQt6>=6.7" certifi pyinstaller pillow
 
       - name: Fonts and icon
         shell: bash
@@ -60,10 +60,10 @@ jobs:
           done
           ls build/fonts
           python - <<'PY'
-          import cairosvg, os
+          import os, shutil
           from PIL import Image
-          cairosvg.svg2png(url=os.environ["SP_ICON"], write_to="build/shepherdpresents.png", output_width=1024, output_height=1024)
-          im = Image.open("build/shepherdpresents.png")
+          shutil.copy("packaging/presents/shepherdpresents.png", "build/shepherdpresents.png")
+          im = Image.open("build/shepherdpresents.png").convert("RGBA")
           im.save("build/shepherdpresents.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
           os.makedirs("build/icon.iconset", exist_ok=True)
           for s in (16, 32, 128, 256, 512):
@@ -100,7 +100,9 @@ jobs:
           os.environ["SP_SYSTEM_DATA"] = os.environ["SP_DATA"]
           from shepherdpresents import model, cloud, account_ui
           lib = model.SongLibrary(); assert len(lib.songs) >= 10, len(lib.songs)
-          b = model.Bible(); print("songs", len(lib.songs), "| John 3:16:", b.passage("John 3:16", "KJV")[0][:40] if hasattr(b, "passage") else "ok")
+          slides, _ = model.Bible().slides("John 3:16", "KJV")
+          assert slides and "God so loved" in slides[0]["text"], slides[:1]
+          print("songs", len(lib.songs), "| John 3:16 OK")
           print("user data:", model.USER_DATA)
           PY
 
