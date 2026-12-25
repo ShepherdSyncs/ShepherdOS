@@ -12,7 +12,11 @@ on:
     inputs:
       release:
         description: "Release tag to install, e.g. presents-1.0.0"
-        default: presents-1.0.0
+        default: presents-1.0.1
+      full:
+        description: "Run the full church test (someone must approve the sign-in codes)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -70,6 +74,7 @@ jobs:
           fi
           cat out/signin/results.json
       - name: Full test (sign in with a code, then run a service)
+        if: inputs.full
         shell: bash
         run: |
           mkdir -p out/full home-full
@@ -124,6 +129,19 @@ jobs:
             pgrep -fl ShepherdPresents || echo "NOT RUNNING"
             pkill -f ShepherdPresents.app || true
           fi
+      - name: Mac Terminal installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p out/terminal
+          rm -rf /Applications/ShepherdPresents.app
+          HOME="$PWD/home-term" bash site/presents/install-mac.sh
+          sleep 20
+          ls -d /Applications/ShepherdPresents.app && echo "installed"
+          xattr -l /Applications/ShepherdPresents.app | grep -q quarantine && echo "QUARANTINED" || echo "no quarantine flag"
+          pgrep -fl ShepherdPresents && echo "running" || echo "NOT RUNNING"
+          screencapture -x out/terminal/after-terminal-install.png || true
+          pkill -f ShepherdPresents.app || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -38,6 +38,12 @@ p{margin:0}
   background:linear-gradient(135deg,var(--teal),var(--teal-bright));color:#fff}
 .dl .btn{width:100%}
 .btn.quiet{background:transparent;border:1px solid #1d4f5a}
+.term{margin-top:22px;background:var(--deep);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.term h3{font-size:1.05rem}
+.term p{color:var(--muted);font-size:.93rem;margin-top:6px}
+.cmd{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;background:var(--night);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font:500 .9rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#fff}
+.cmd button{font:600 .9rem var(--body);border:1px solid #1d4f5a;background:transparent;color:#fff;border-radius:999px;padding:10px 16px;cursor:pointer}
 .band{padding:64px 0;border-top:1px solid var(--line)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:36px}
 .cols h3{margin-bottom:8px;font-size:1.15rem}
@@ -71,23 +77,28 @@ footer{padding:36px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
       <div class="dl">
         <h3>Windows</h3>
         <p>Windows 10 or 11, 64-bit.</p>
-        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.0/ShepherdPresents-Setup.exe" data-asset="ShepherdPresents-Setup.exe">Download</a>
+        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-Setup.exe" data-asset="ShepherdPresents-Setup.exe">Download</a>
       </div>
       <div class="dl">
         <h3>Mac with Apple silicon</h3>
         <p>M1, M2, M3, M4 and newer. In the Apple menu → About This Mac, look for “Chip: Apple”.</p>
-        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.0/ShepherdPresents-mac-apple-silicon.dmg" data-asset="ShepherdPresents-mac-apple-silicon.dmg">Download</a>
+        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-mac-apple-silicon.dmg" data-asset="ShepherdPresents-mac-apple-silicon.dmg">Download</a>
       </div>
       <div class="dl">
         <h3>Mac with Intel</h3>
         <p>Macs that say “Processor: Intel” in About This Mac.</p>
-        <a class="btn quiet" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.0/ShepherdPresents-mac-intel.dmg" data-asset="ShepherdPresents-mac-intel.dmg">Download</a>
+        <a class="btn quiet" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-mac-intel.dmg" data-asset="ShepherdPresents-mac-intel.dmg">Download</a>
       </div>
       <div class="dl">
         <h3>ShepherdOS</h3>
         <p>Already built in. Open ShepherdPresents from the dock.</p>
         <a class="btn quiet" href="/#download">Get ShepherdOS</a>
       </div>
+    </div>
+    <div class="term">
+      <h3>On a Mac, the quickest way: install from Terminal</h3>
+      <p>Open Terminal (in Applications → Utilities), paste this line and press Return. It picks the right version for your Mac, installs it and opens it, with no security warning to click through.</p>
+      <div class="cmd"><code id="maccmd">curl -fsSL https://shepherdos.shepherdsyncs.com/presents/install-mac.sh | bash</code><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('maccmd').textContent).then(()=>{this.textContent='Copied'})">Copy</button></div>
     </div>
   </section>
 
@@ -120,7 +131,7 @@ footer{padding:36px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
       </ol>
       <div style="margin-top:28px">
         <details><summary>Windows says “Windows protected your PC”.</summary><p>Click More info, then Run anyway. This shows for new apps from smaller publishers.</p></details>
-        <details><summary>My Mac says it can’t check the app for malicious software.</summary><p>Open the disk image, drag ShepherdPresents to Applications, then right-click (or Control-click) ShepherdPresents in Applications and choose Open, and Open again. On newer versions of macOS, if there’s no Open button, go to System Settings → Privacy &amp; Security and click Open Anyway next to ShepherdPresents. You only do this once.</p></details>
+        <details><summary>My Mac says it can’t check the app for malicious software.</summary><p>The easiest fix is to install with the Terminal line above instead. Or: Open the disk image, drag ShepherdPresents to Applications, then right-click (or Control-click) ShepherdPresents in Applications and choose Open, and Open again. On newer versions of macOS, if there’s no Open button, go to System Settings → Privacy &amp; Security and click Open Anyway next to ShepherdPresents. You only do this once.</p></details>
         <details><summary>We don’t have a ShepherdSyncs account yet.</summary><p><a href="https://shepherdsyncs.com/signup">Create a free church account</a>, then sign in to ShepherdPresents. Your 30-day trial starts then.</p></details>
         <details><summary>A volunteer can’t sign in.</summary><p>Church admins and staff can sign in right away. For anyone else, a church admin opens Settings → Users in ShepherdSyncs and gives them the ShepherdPresents permission.</p></details>
         <details><summary>Where can I get help?</summary><p>Email <a href="mailto:info@shepherdsyncs.com">info@shepherdsyncs.com</a>.</p></details>
