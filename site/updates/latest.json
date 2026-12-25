@@ -1,6 +1,6 @@
 {
- "version": "0.5.9",
+ "version": "0.5.10",
  "codename": "Numbers",
  "date": "December 25, 2026",
- "notes": "- ShepherdPresents fits smaller screens: the toolbar no longer runs off the edge, so Settings and your church's menu are always visible."
+ "notes": "- ShepherdPresents and ShepherdStream work together. In ShepherdPresents, click Stream to link to ShepherdStream (on this computer it links by itself; on another computer, type ShepherdStream's phone code).\n- The lyrics and Bible verses on screen can show on the livestream as a band at the bottom, over the camera.\n- Lower thirds: add a name and title, or your own graphic, to the service and show it on the livestream only.\n- Show any picture or video full screen over the camera on the livestream, from ShepherdPresents or right in ShepherdStream. Your church's uploads appear in ShepherdStream's new Pictures and videos panel.\n- Put a picture or logo on top of a song or verse, or show a picture over the slide background instead of filling the screen.\n- Phone cameras still connect over Wi-Fi exactly as before.\n- Uploaded pictures now show their own names instead of a long code."
 }

@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "PyQt6>=6.7" certifi pyinstaller pillow
+          python -m pip install "PyQt6>=6.7" certifi pyinstaller pillow aiohttp
           mkdir -p build/fonts
           curl -fsSL -o inter.zip https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip
           python -c "import zipfile; z=zipfile.ZipFile('inter.zip'); [z.extract(n, 'interzip') for n in z.namelist() if n.endswith(('Inter-Regular.ttf','Inter-Medium.ttf','Inter-SemiBold.ttf','Inter-Bold.ttf'))]"

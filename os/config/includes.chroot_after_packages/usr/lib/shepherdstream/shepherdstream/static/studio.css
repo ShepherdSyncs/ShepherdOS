@@ -100,3 +100,16 @@ fieldset label { display: grid; gap: 4px; }
 .dest input:not([type=checkbox]) { grid-column: 1 / -1; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #0f3540; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; box-shadow: 0 10px 30px #0008; max-width: 70vw; z-index: 10; }
 .toast.bad { border-color: var(--red); }
+
+/* pictures and videos for the program picture */
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 210px; overflow: auto; }
+.media-grid:empty { display: none; }
+.media-tile { background: none; border: 2px solid transparent; border-radius: 8px; padding: 2px; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+.media-tile.sel { border-color: var(--teal-bright); }
+.media-tile.on { border-color: var(--red); }
+.media-tile .thumb { aspect-ratio: 16/9; border-radius: 5px; background: #000 center/cover no-repeat; position: relative; }
+.media-tile .thumb i { position: absolute; left: 4px; bottom: 2px; font-style: normal; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+.media-tile span { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pres-panel.linked #pres-status { color: #7fd9a5; }
+#pres-panel label.small { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; text-align: left; }
+#pres-panel label.small input { flex: none; width: auto; margin-top: 2px; }

@@ -10,7 +10,7 @@
   let channel = null;
   const sources = [];          // {id, kind, name, el (video/canvas), stream, pc, online}
   let previewId = null, programId = null, prevProgramId = null, fadeStart = 0, fadeMs = 0;
-  const overlay = { lower: false, lowerT: 0, logo: false, logoT: 0 };
+  const overlay = { lower: false, lowerT: 0, logo: false, logoT: 0, lyricsT: 0, pLowerT: 0, fullT: 0 };
   let logoImg = null, titleCanvas = document.createElement("canvas");
   let W = 1280, H = 720;
   const program = $("program"), pctx = program.getContext("2d");
@@ -216,8 +216,9 @@
       })
       .on("broadcast", { event: "offer" }, ({ payload }) => answer(payload))
       .on("broadcast", { event: "bye" }, ({ payload }) => removeSource(payload.from))
+      .on("broadcast", { event: "presents" }, ({ payload }) => onPresents(payload || {}))
       .subscribe((st) => {
-        if (st === "SUBSCRIBED") { $("net").textContent = "Ready for phones"; send("studio-hello", {}); }
+        if (st === "SUBSCRIBED") { $("net").textContent = "Ready for phones"; send("studio-hello", {}); shareCode(); }
         else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") $("net").textContent = "No internet: phones can't find the studio";
       });
   }
@@ -252,6 +253,9 @@
     });
     send("answer", { to: from, sdp: pc.localDescription.sdp });
   }
+
+  // ShepherdPresents on this same computer reads the code from here and links by itself
+  function shareCode() { api("/api/studio-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }).catch(() => {}); }
 
   function showConnect() {
     const url = C.camUrl + "/?s=" + code;
@@ -351,21 +355,92 @@
       const x = corner.endsWith("left") ? m : W - lw - m, y = corner.startsWith("bottom") ? H - lh - m : m;
       ctx.globalAlpha = 0.9 * overlay.logoT; ctx.drawImage(logoImg, x, y, lw, lh); ctx.globalAlpha = 1;
     }
-    if (overlay.lowerT > 0) {
-      const t = ease(overlay.lowerT), l1 = $("lt1").value.trim(), l2 = $("lt2").value.trim();
-      if (!l1 && !l2) return;
-      const x = W * 0.06, y = H * 0.74, h1 = H * 0.072, h2 = H * 0.05;
-      ctx.font = `700 ${h1 * 0.56}px Inter, sans-serif`; const w1 = ctx.measureText(l1).width;
-      ctx.font = `500 ${h2 * 0.58}px Inter, sans-serif`; const w2 = ctx.measureText(l2).width;
-      const bw = Math.max(w1, w2) + H * 0.07;
-      ctx.save(); ctx.beginPath(); ctx.rect(x, 0, bw * t + 8, H); ctx.clip();
-      ctx.fillStyle = "rgba(7,25,32,.9)"; ctx.fillRect(x, y, bw, h1 + (l2 ? h2 : 0));
-      ctx.fillStyle = "#2FA4B5"; ctx.fillRect(x, y, H * 0.008, h1 + (l2 ? h2 : 0));
-      ctx.textBaseline = "middle"; ctx.fillStyle = "white"; ctx.font = `700 ${h1 * 0.56}px Inter, sans-serif`;
-      ctx.fillText(l1, x + H * 0.035, y + h1 / 2 + 1);
-      if (l2) { ctx.fillStyle = "#c9d3e6"; ctx.font = `500 ${h2 * 0.58}px Inter, sans-serif`; ctx.fillText(l2, x + H * 0.035, y + h1 + h2 * 0.42); }
-      ctx.restore();
+    drawLyrics(ctx, dt);
+    // a lower third from ShepherdPresents replaces the one typed here while it's showing
+    const pl = pres.allow ? pres.lower : null;
+    overlay.pLowerT = Math.max(0, Math.min(1, overlay.pLowerT + (pl ? dt : -dt) / 400));
+    if (pl) pres.lowerShown = pl;
+    if (overlay.pLowerT > 0 && pres.lowerShown) {
+      const l = pres.lowerShown;
+      if (l.img) drawGraphic(ctx, l.img, ease(overlay.pLowerT));
+      else drawLowerThird(ctx, l.line1 || "", l.line2 || "", ease(overlay.pLowerT));
     }
+    if (overlay.lowerT > 0 && overlay.pLowerT < 0.05) drawLowerThird(ctx, $("lt1").value.trim(), $("lt2").value.trim(), ease(overlay.lowerT));
+  }
+  function drawLowerThird(ctx, l1, l2, t) {
+    if (!l1 && !l2) return;
+    const x = W * 0.06, y = H * 0.74, h1 = H * 0.072, h2 = H * 0.05;
+    ctx.font = `700 ${h1 * 0.56}px Inter, sans-serif`; const w1 = ctx.measureText(l1).width;
+    ctx.font = `500 ${h2 * 0.58}px Inter, sans-serif`; const w2 = ctx.measureText(l2).width;
+    const bw = Math.max(w1, w2) + H * 0.07;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, 0, bw * t + 8, H); ctx.clip();
+    ctx.fillStyle = "rgba(7,25,32,.9)"; ctx.fillRect(x, y, bw, h1 + (l2 ? h2 : 0));
+    ctx.fillStyle = "#2FA4B5"; ctx.fillRect(x, y, H * 0.008, h1 + (l2 ? h2 : 0));
+    ctx.textBaseline = "middle"; ctx.fillStyle = "white"; ctx.font = `700 ${h1 * 0.56}px Inter, sans-serif`;
+    ctx.fillText(l1, x + H * 0.035, y + h1 / 2 + 1);
+    if (l2) { ctx.fillStyle = "#c9d3e6"; ctx.font = `500 ${h2 * 0.58}px Inter, sans-serif`; ctx.fillText(l2, x + H * 0.035, y + h1 + h2 * 0.42); }
+    ctx.restore();
+  }
+  // A lower-third graphic: a full-frame 16:9 PNG with transparency is laid over the whole picture;
+  // anything else sits in the lower left.
+  function drawGraphic(ctx, img, t) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) return;
+    ctx.globalAlpha = t;
+    if (Math.abs(w / h - 16 / 9) < 0.02) ctx.drawImage(img, 0, 0, W, H);
+    else {
+      const sc = Math.min((W * 0.6) / w, (H * 0.24) / h), dw = w * sc, dh = h * sc;
+      ctx.drawImage(img, W * 0.06, H * 0.92 - dh, dw, dh);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Lyrics and Bible verses from ShepherdPresents, as a band across the bottom of the picture
+  function wrapLines(ctx, text, maxW) {
+    const out = [];
+    for (const para of String(text).split("\n")) {
+      if (!para.trim()) continue;
+      let line = "";
+      for (const word of para.trim().split(/\s+/)) {
+        const tryLine = line ? line + " " + word : word;
+        if (ctx.measureText(tryLine).width > maxW && line) { out.push(line); line = word; } else line = tryLine;
+      }
+      if (line) out.push(line);
+    }
+    return out;
+  }
+  function drawLyrics(ctx, dt) {
+    // a lower third takes the bottom of the picture while it's showing
+    const lowerUp = (pres.allow && pres.lower) || overlay.lower;
+    const L = pres.allow && pres.allowLyrics && !lowerUp ? pres.lyrics : null;
+    overlay.lyricsT = Math.max(0, Math.min(1, overlay.lyricsT + (L ? dt : -dt) / 300));
+    if (L) pres.lyricsShown = L;
+    const S = pres.lyricsShown;
+    if (overlay.lyricsT <= 0 || !S || !S.text) return;
+    const maxW = W * 0.86, isVerse = S.kind === "scripture";
+    let size = H * 0.05, lines;
+    for (;;) {
+      ctx.font = `600 ${size}px Inter, sans-serif`;
+      lines = isVerse ? wrapLines(ctx, S.text, maxW) : String(S.text).split("\n").filter((x) => x.trim());
+      const widest = Math.max(...lines.map((x) => ctx.measureText(x).width));
+      if ((widest <= maxW && lines.length <= 4) || size <= H * 0.03) break;
+      size -= 1;
+    }
+    if (!isVerse) lines = lines.flatMap((x) => (ctx.measureText(x).width > maxW ? wrapLines(ctx, x, maxW) : [x]));
+    lines = lines.slice(0, 5);
+    const lh = size * 1.22, refH = S.ref ? H * 0.04 : 0, pad = H * 0.03;
+    const bandH = lines.length * lh + refH + pad * 2, y0 = H - bandH;
+    const t = ease(overlay.lyricsT);
+    ctx.save();
+    ctx.globalAlpha = t;
+    const g = ctx.createLinearGradient(0, y0, 0, H);
+    g.addColorStop(0, "rgba(4,14,18,0)"); g.addColorStop(0.25, "rgba(4,14,18,.78)"); g.addColorStop(1, "rgba(4,14,18,.9)");
+    ctx.fillStyle = g; ctx.fillRect(0, y0 - H * 0.03, W, bandH + H * 0.03);
+    ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#fff";
+    ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = H * 0.006;
+    ctx.font = `600 ${size}px Inter, sans-serif`;
+    lines.forEach((x, i) => ctx.fillText(x, W / 2, y0 + pad + i * lh));
+    if (S.ref) { ctx.font = `500 ${H * 0.028}px Inter, sans-serif`; ctx.fillStyle = "#D4A843"; ctx.fillText(S.ref, W / 2, y0 + pad + lines.length * lh + H * 0.008); }
+    ctx.restore();
   }
   let last = performance.now();
   function frame() {
@@ -374,6 +449,7 @@
     const fadeT = fadeMs ? Math.min(1, (now - fadeStart) / fadeMs) : 1;
     if (fadeT < 1 && prevProgramId) { drawSource(pctx, byId(prevProgramId), 1); drawSource(pctx, byId(programId), ease(fadeT)); }
     else drawSource(pctx, byId(programId), 1);
+    drawFull(pctx, dt);
     drawOverlays(pctx, dt);
     vctx.fillStyle = "#000"; vctx.fillRect(0, 0, W, H);
     drawSource(vctx, byId(previewId), 1);
@@ -468,6 +544,172 @@
   $("btn-folder").onclick = () => api("/api/open-recordings", { method: "POST" });
   window.addEventListener("beforeunload", (e) => { if (live.on || rec.on) { e.preventDefault(); e.returnValue = ""; } });
 
+  // ---------------------------------------------------------------- ShepherdPresents link and pictures over the camera
+  const pres = {
+    linked: null, last: 0, ackAt: 0, lyrics: null, lyricsShown: null, lower: null, lowerShown: null,
+    allowLyrics: localStorage.getItem("ss-pres-lyrics") !== "0", allow: localStorage.getItem("ss-pres-allow") !== "0",
+  };
+  $("pres-lyrics").checked = pres.allowLyrics; $("pres-allow").checked = pres.allow;
+  $("pres-lyrics").onchange = (e) => { pres.allowLyrics = e.target.checked; localStorage.setItem("ss-pres-lyrics", e.target.checked ? "1" : "0"); ack(true); };
+  $("pres-allow").onchange = (e) => {
+    pres.allow = e.target.checked; localStorage.setItem("ss-pres-allow", e.target.checked ? "1" : "0");
+    if (!pres.allow && full && full.by === "presents") hideFull();
+    ack(true);
+  };
+  const media = [];            // {id, name, kind: image|video, url, loop, from: presents|computer}
+  let mediaSel = null, full = null;
+  const mediaById = (id) => media.find((m) => m.id === id);
+
+  // Built-in ShepherdPresents backgrounds and loops come from this computer; church uploads from their web link.
+  function mediaUrl(m) {
+    const ref = m.ref || "";
+    const sys = ref.match(/^sys:(backgrounds|loops)\/(.+)$/);
+    if (sys) return `/presents-assets/${sys[1]}/${encodeURIComponent(sys[2])}`;
+    return /^https:\/\//.test(m.url || "") ? m.url : null;
+  }
+  function onPresents(p) {
+    const isNew = !pres.linked || pres.linked.id !== p.from;
+    pres.linked = { id: p.from, name: p.name || "ShepherdPresents" }; pres.last = Date.now();
+    if (p.library) setLibrary(p.library);
+    if ("lyrics" in p) pres.lyrics = p.lyrics && p.lyrics.text ? p.lyrics : null;
+    if ("lower" in p) setPresLower(p.lower);
+    if ("full" in p && pres.allow) {
+      const f = p.full;
+      if (!f) { if (full && full.by === "presents") hideFull(); }
+      else {
+        const url = mediaUrl(f);
+        const key = f.id || f.ref || url;
+        if (url && !(full && full.on && full.key === key)) showFull({ id: key, name: f.name || "Picture", kind: f.kind === "video" ? "video" : "image", url, fit: f.fit, loop: /^sys:loops\//.test(f.ref || "") }, "presents");
+      }
+    }
+    renderPres(); ack(isNew);
+  }
+  function ack(force) {
+    if (!pres.linked || (!force && Date.now() - pres.ackAt < 8000)) return;
+    pres.ackAt = Date.now();
+    send("presents-ack", { to: pres.linked.id, lyrics: pres.allowLyrics, allow: pres.allow, full: full && full.on ? full.name : null, live: !!live.on });
+  }
+  function setPresLower(l) {
+    if (!l || (!l.line1 && !l.line2 && !l.ref && !l.url)) { pres.lower = null; renderPres(); return; }
+    const out = { line1: l.line1 || "", line2: l.line2 || "", key: JSON.stringify(l) };
+    if (pres.lower && pres.lower.key === out.key) return;
+    const url = l.ref || l.url ? mediaUrl(l) : null;
+    if (url) {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { out.img = img; pres.lower = out; renderPres(); };
+      img.onerror = () => { pres.lower = out.line1 || out.line2 ? out : null; renderPres(); };
+      img.src = url;
+    } else pres.lower = out;
+  }
+  function setLibrary(list) {
+    const keep = media.filter((m) => m.from !== "presents");
+    media.length = 0;
+    for (const m of list.slice(0, 200)) {
+      const url = mediaUrl(m);
+      if (url && (m.kind === "image" || m.kind === "video")) media.push({ id: m.id || m.ref, name: m.name || "Picture", kind: m.kind, url, poster: m.poster ? mediaUrl({ ref: m.poster }) : null, loop: /^sys:loops\//.test(m.ref || ""), from: "presents" });
+    }
+    media.push(...keep);
+    renderMedia();
+  }
+  function renderPres() {
+    const linked = pres.linked && Date.now() - pres.last < 30000;
+    $("pres-panel").classList.toggle("linked", !!linked);
+    $("pres-status").innerHTML = linked
+      ? `Linked to <b></b>`
+      : `Not linked. In ShepherdPresents, click <b>Stream</b> and type this studio's phone code (<b>${pretty(code)}</b>).`;
+    if (linked) $("pres-status").querySelector("b").textContent = pres.linked.name;
+    const now = [];
+    if (linked && pres.lyrics && pres.allowLyrics && pres.allow && !pres.lower && !overlay.lower) now.push(pres.lyrics.kind === "scripture" ? "Bible verse" : "Lyrics");
+    if (linked && pres.lower && pres.allow) now.push("Lower third: " + (pres.lower.line1 || "graphic"));
+    if (full && full.on) now.push((full.kind === "video" ? "Video: " : "Picture: ") + full.name);
+    $("pres-now").textContent = now.length ? "On the stream now: " + now.join(" · ") : "";
+  }
+  setInterval(() => {
+    if (pres.linked && Date.now() - pres.last > 30000) { pres.lyrics = null; pres.lower = null; pres.linked = null; if (full && full.by === "presents") hideFull(); renderPres(); setLibrary([]); }
+  }, 5000);
+
+  function renderMedia() {
+    const g = $("media-grid"); g.innerHTML = "";
+    for (const m of media) {
+      const b = document.createElement("button");
+      b.className = "media-tile" + (m.id === mediaSel ? " sel" : "") + (full && full.on && full.key === m.id ? " on" : "");
+      b.title = m.name;
+      b.innerHTML = `<div class="thumb"></div><span></span>`;
+      const th = b.querySelector(".thumb"), poster = m.kind === "image" ? m.url : m.poster;
+      if (poster) th.style.backgroundImage = `url("${poster.replace(/"/g, "%22")}")`;
+      if (m.kind === "video") th.innerHTML = "<i>▶</i>";
+      b.querySelector("span").textContent = m.name;
+      b.onclick = () => { mediaSel = m.id; renderMedia(); };
+      b.ondblclick = () => showFull(m, "studio");
+      g.appendChild(b);
+    }
+    $("media-hint").classList.toggle("hidden", media.some((m) => m.from === "presents"));
+    $("btn-full").disabled = !mediaSel; $("btn-full-clear").disabled = !(full && full.on);
+  }
+  $("btn-full").onclick = () => { const m = mediaById(mediaSel); if (m) showFull(m, "studio"); };
+  $("btn-full-clear").onclick = () => hideFull();
+  $("btn-media-add").onclick = () => $("media-file").click();
+  $("media-file").onchange = (e) => {
+    for (const f of e.target.files) {
+      const kind = f.type.startsWith("video/") ? "video" : f.type.startsWith("image/") ? "image" : null;
+      if (!kind) continue;
+      const m = { id: "local-" + Math.random().toString(36).slice(2), name: f.name.replace(/\.[^.]+$/, ""), kind, url: URL.createObjectURL(f), from: "computer" };
+      media.push(m); mediaSel = m.id;
+    }
+    e.target.value = ""; renderMedia();
+  };
+
+  // Show a picture or video over everything (cameras included); videos bring their sound into the mix.
+  function showFull(m, by) {
+    if (!m) return;
+    const old = full;
+    const el = m.kind === "video" ? document.createElement("video") : new Image();
+    el.crossOrigin = "anonymous";
+    const f = { key: m.id, name: m.name, kind: m.kind, el, on: true, by, fit: m.fit === "contain" ? "contain" : "cover", ready: false, gain: null };
+    if (m.kind === "video") {
+      el.playsInline = true; el.loop = !!m.loop; el.preload = "auto";
+      el.onended = () => { if (full === f) hideFull(); };
+      el.oncanplay = () => {
+        if (f.ready) return; f.ready = true;
+        if (!m.loop) {
+          try { const src = actx.createMediaElementSource(el); f.gain = actx.createGain(); src.connect(f.gain); f.gain.connect(master); } catch (e) { el.muted = true; }
+        } else el.muted = true;
+        actx.resume(); el.play().catch(() => { el.muted = true; el.play().catch(() => {}); });
+      };
+      el.onerror = () => { toast(`Couldn't play ${m.name}.`, true); if (full === f) hideFull(); };
+    } else {
+      el.onload = () => { f.ready = true; };
+      el.onerror = () => { toast(`Couldn't open ${m.name}.`, true); if (full === f) hideFull(); };
+    }
+    el.src = m.url;
+    if (old && old.on) retire(old);
+    full = f; overlay.fullT = 0;
+    renderMedia(); renderPres(); ack(true);
+  }
+  let leaving = null;
+  function retire(f) {
+    f.on = false; leaving = f;
+    setTimeout(() => { if (f.kind === "video") { try { f.el.pause(); f.el.removeAttribute("src"); f.el.load(); } catch (e) {} } if (f.gain) f.gain.disconnect(); if (leaving === f) leaving = null; }, 700);
+  }
+  function hideFull() { if (full) { full.on = false; } renderMedia(); renderPres(); ack(true); }
+  function drawMediaEl(ctx, f, alpha) {
+    const el = f.el, w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight;
+    if (!w || !h || !f.ready) return false;
+    const sc = f.fit === "contain" ? Math.min(W / w, H / h) : Math.max(W / w, H / h), dw = w * sc, dh = h * sc;
+    ctx.globalAlpha = alpha;
+    if (f.fit === "contain") { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
+    try { ctx.drawImage(el, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch (e) {}
+    ctx.globalAlpha = 1; return true;
+  }
+  function drawFull(ctx, dt) {
+    const target = full && full.on && full.ready ? 1 : 0;
+    overlay.fullT = Math.max(0, Math.min(1, overlay.fullT + (target ? dt : -dt) / 500));
+    if (full && full.gain) full.gain.gain.value = overlay.fullT;
+    if (leaving && full && full.on) drawMediaEl(ctx, leaving, 1);
+    if (overlay.fullT > 0 && full) drawMediaEl(ctx, full, ease(overlay.fullT));
+    if (full && !full.on && overlay.fullT === 0) { retire(full); full = null; renderMedia(); }
+  }
+
   // ---------------------------------------------------------------- keyboard
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, select, textarea") || document.querySelector("dialog[open]")) return;
@@ -475,9 +717,10 @@
     else if (e.key === " ") { e.preventDefault(); take(0); }
     else if (e.key === "Enter") { e.preventDefault(); take(Number($("fade-ms").value)); }
     else if (e.key.toLowerCase() === "l") toggleLower();
+    else if (e.key.toLowerCase() === "p") { if (full && full.on) hideFull(); else if (mediaSel) showFull(mediaById(mediaSel), "studio"); }
   });
 
   // ---------------------------------------------------------------- start
   loadSettings().then(() => { joinChannel(); renderSources(); updateButtons(); });
-  window.__ss = { sources, take, setPreview, live, rec, byId, get code() { return code; }, get programId() { return programId; } };
+  window.__ss = { sources, take, setPreview, live, rec, byId, pres, media, get full() { return full; }, get code() { return code; }, get programId() { return programId; } };
 })();

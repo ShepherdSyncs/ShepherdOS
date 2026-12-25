@@ -2,7 +2,7 @@
 import os
 
 from PyQt6.QtCore import QRectF, Qt, QPointF
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QTextOption
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QRadialGradient, QTextOption
 
 from .model import VIDEO_EXT
 
@@ -98,8 +98,75 @@ def draw_text(p, rect, text, font, color, shadow, align=Qt.AlignmentFlag.AlignCe
     p.drawText(rect, flags, text)
 
 
+def draw_contain(p, img, box):
+    s = min(box.width() / img.width(), box.height() / img.height())
+    r = QRectF(0, 0, img.width() * s, img.height() * s); r.moveCenter(box.center())
+    p.drawImage(r, img)
+    return r
+
+
+def draw_overlay(p, ov):
+    """A picture or logo on top of a slide: pos tl|tr|bl|br|center, size = % of the width."""
+    img = load_image(ov.get("ref"))
+    if img is None:
+        return
+    m = 60
+    w = max(5, min(100, float(ov.get("size") or 20))) * W / 100
+    h = img.height() * w / img.width()
+    if h > H - 2 * m:
+        h = H - 2 * m; w = img.width() * h / img.height()
+    pos = ov.get("pos") or "tr"
+    x = m if pos in ("tl", "bl") else (W - w) / 2 if pos == "center" else W - m - w
+    y = m if pos in ("tl", "tr") else (H - h) / 2 if pos == "center" else H - m - h
+    p.drawImage(QRectF(x, y, w, h), img)
+
+
+def draw_lower_third_preview(p, slide):
+    """How a lower third will look on the livestream, over a stand-in for the camera picture."""
+    g = QRadialGradient(QPointF(W / 2, H * 0.4), W * 0.6)
+    g.setColorAt(0, QColor("#3a4a52")); g.setColorAt(1, QColor("#11191d"))
+    p.fillRect(QRectF(0, 0, W, H), g)
+    f = QFont("Inter"); f.setPixelSize(34); f.setWeight(QFont.Weight.DemiBold)
+    p.setFont(f); p.setPen(QColor(255, 255, 255, 140))
+    p.drawText(QRectF(40, 24, W - 80, 60), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "Livestream only · not on the projector")
+    img = load_image(slide.get("image")) if slide.get("image") else None
+    if img is not None:
+        if abs(img.width() / img.height() - 16 / 9) < 0.02:
+            p.drawImage(QRectF(0, 0, W, H), img)
+        else:
+            s = min(W * 0.6 / img.width(), H * 0.24 / img.height())
+            p.drawImage(QRectF(W * 0.06, H * 0.92 - img.height() * s, img.width() * s, img.height() * s), img)
+        return
+    l1, l2 = slide.get("line1", ""), slide.get("line2", "")
+    if not (l1 or l2):
+        return
+    x, y, h1, h2 = W * 0.06, H * 0.74, H * 0.072, H * 0.05
+    f1 = QFont("Inter"); f1.setPixelSize(int(h1 * 0.56)); f1.setWeight(QFont.Weight.Bold)
+    f2 = QFont("Inter"); f2.setPixelSize(int(h2 * 0.58)); f2.setWeight(QFont.Weight.Medium)
+    bw = max(QFontMetricsF(f1).horizontalAdvance(l1), QFontMetricsF(f2).horizontalAdvance(l2)) + H * 0.07
+    bh = h1 + (h2 if l2 else 0)
+    p.fillRect(QRectF(x, y, bw, bh), QColor(7, 25, 32, 230))
+    p.fillRect(QRectF(x, y, H * 0.008, bh), QColor("#2FA4B5"))
+    p.setFont(f1); p.setPen(QColor("white"))
+    p.drawText(QRectF(x + H * 0.035, y, bw, h1), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), l1)
+    if l2:
+        p.setFont(f2); p.setPen(QColor("#c9d3e6"))
+        p.drawText(QRectF(x + H * 0.035, y + h1 - h2 * 0.08, bw, h2), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), l2)
+
+
 def render(p: QPainter, target: QRectF, slide, settings, state="normal", video_frame=None, logo=None):
     """state: normal | clear (background only) | black | logo"""
+    _render(p, target, slide, settings, state, video_frame, logo)
+    ov = (slide or {}).get("overlay")
+    if state == "normal" and isinstance(ov, dict) and ov.get("ref") and slide.get("kind") != "lowerthird":
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.setClipRect(target); p.translate(target.topLeft()); p.scale(target.width() / W, target.height() / H)
+        draw_overlay(p, ov)
+        p.restore()
+
+
+def _render(p, target, slide, settings, state, video_frame, logo):
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
@@ -123,12 +190,20 @@ def render(p: QPainter, target: QRectF, slide, settings, state="normal", video_f
             draw_text(p, canvas, settings["church_name"], f, QColor("white"), False)
         p.restore(); return
 
+    if slide.get("kind") == "lowerthird":
+        draw_lower_third_preview(p, slide)
+        p.restore(); return
+
     bg_path = slide.get("background") or settings.get("default_background")
     if slide.get("kind") == "media" and video_frame is None and bg_path and not bg_path.lower().endswith(VIDEO_EXT):
         pass
     img = video_frame if video_frame is not None and not video_frame.isNull() else load_image(bg_path)
     draw_cover(p, img, canvas)
-    if state == "clear" or slide.get("kind") in ("media", "blank"):
+    if slide.get("kind") == "picture" and state != "clear":
+        pic = load_image(slide.get("image"))
+        if pic is not None:
+            draw_contain(p, pic, QRectF(110, 80, W - 220, H - 160))
+    if state == "clear" or slide.get("kind") in ("media", "blank", "picture"):
         p.restore(); return
 
     tc = settings.get("text_color", "auto")

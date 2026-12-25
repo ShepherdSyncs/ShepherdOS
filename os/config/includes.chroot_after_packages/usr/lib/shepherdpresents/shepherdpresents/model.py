@@ -399,12 +399,36 @@ class Bible:
         return out, self.format_ref(name, verses)
 
 
+def media_name(path):
+    """A file's name for people: church uploads are stored under an id, so use the name it was uploaded with."""
+    base = os.path.basename(path or "")
+    if CLOUD is not None and base:
+        for m in CLOUD.state.get("media", {}).values():
+            if m.get("file") == base:
+                return os.path.splitext(m.get("name") or base)[0]
+    return os.path.splitext(base)[0]
+
+
 # ---------------------------------------------------------------- service plan
 class ServiceItem:
-    """kinds: song, scripture, announcements, media, blank"""
+    """kinds: song, scripture, announcements, media, blank.
+    A lower third for the livestream is a "blank" item with data["stream"] = {"type": "lower", line1, line2, image},
+    so versions of ShepherdPresents that don't know about lower thirds still open the service.
+    Any item can have data["overlay"] = {"ref": picture, "pos": tl|tr|bl|br|center, "size": % of the width};
+    a media item with data["fit"] == "contain" shows the picture over the slide background."""
     def __init__(self, kind, **data):
         self.kind = kind
         self.data = data
+
+    @property
+    def is_lower_third(self):
+        st = self.data.get("stream")
+        return self.kind == "blank" and isinstance(st, dict) and st.get("type") == "lower"
+
+    @classmethod
+    def lower_third(cls, line1="", line2="", image=""):
+        return cls("blank", name="Lower third: " + (line1 or "graphic"),
+                   stream={"type": "lower", "line1": line1, "line2": line2, "image": image})
 
     def to_dict(self):
         return {"kind": self.kind, **self.data}
@@ -415,6 +439,9 @@ class ServiceItem:
         return cls(d.pop("kind"), **d)
 
     def title(self, ctx):
+        if self.is_lower_third:
+            st = self.data["stream"]
+            return st.get("line1") or media_name(st.get("image")) or "Lower third"
         if self.kind == "song":
             s = ctx.songs.get(self.data.get("song_id"))
             return s.title if s else "Missing song"
@@ -423,12 +450,16 @@ class ServiceItem:
         if self.kind == "announcements":
             return self.data.get("name") or "Announcements"
         if self.kind == "media":
-            return os.path.splitext(os.path.basename(self.data.get("path", "")))[0] or "Media"
+            return media_name(self.data.get("path", "")) or "Media"
         return self.data.get("name") or "Blank"
 
     def subtitle(self):
+        if self.is_lower_third:
+            return "Lower third (livestream)"
+        if self.kind == "media" and self.data.get("fit") == "contain":
+            return "Picture over the background"
         return {"song": "Song", "scripture": "Scripture", "announcements": "Announcements (loops)",
-                "media": "Video" if self.data.get("path", "").lower().endswith(VIDEO_EXT) else "Image", "blank": "Background only"}[self.kind]
+                "media": "Video" if self.data.get("path", "").lower().endswith(VIDEO_EXT) else "Image", "blank": "Background only"}.get(self.kind, self.kind.title())
 
     def slides(self, ctx):
         bg = self.data.get("background") or None
@@ -444,15 +475,24 @@ class ServiceItem:
             slides = [{"kind": "announcement", "label": a.get("title") or f"Slide {i + 1}", "title": a.get("title", ""),
                        "text": a.get("body", ""), "image": a.get("image", ""), "footer": ""}
                       for i, a in enumerate(self.data.get("slides", []))]
+        elif self.kind == "media" and self.data.get("fit") == "contain":
+            slides = [{"kind": "picture", "label": self.title(ctx), "image": self.data.get("path", ""), "text": "", "footer": ""}]
         elif self.kind == "media":
             slides = [{"kind": "media", "label": self.title(ctx), "text": "", "footer": ""}]
             bg = self.data.get("path")
+        elif self.is_lower_third:
+            st = self.data["stream"]
+            slides = [{"kind": "lowerthird", "label": "Lower third", "line1": st.get("line1", ""), "line2": st.get("line2", ""),
+                       "image": st.get("image", ""), "text": "", "footer": ""}]
         else:
             slides = [{"kind": "blank", "label": self.title(ctx), "text": "", "footer": ""}]
+        ov = self.data.get("overlay")
         for s in slides:
             s.setdefault("background", bg)
             if self.kind == "song":
                 s["song_id"] = self.data.get("song_id")
+            if isinstance(ov, dict) and ov.get("ref"):
+                s["overlay"] = ov
         return slides
 
 

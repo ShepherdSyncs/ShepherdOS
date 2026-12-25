@@ -52,6 +52,20 @@
   </section>
 
   <aside class="side">
+    <section class="panel" id="pres-panel">
+      <h2>ShepherdPresents</h2>
+      <span id="pres-status" class="hint">Not linked. In ShepherdPresents, click <b>Stream</b> and type this studio's phone code.</span>
+      <label class="small"><input type="checkbox" id="pres-lyrics" checked> Show lyrics and Bible verses on the stream</label>
+      <label class="small"><input type="checkbox" id="pres-allow" checked> Let ShepherdPresents show lower thirds and pictures</label>
+      <span id="pres-now" class="hint"></span>
+    </section>
+    <section class="panel">
+      <h2>Pictures and videos</h2>
+      <div id="media-grid" class="media-grid"></div>
+      <div class="row"><button id="btn-full" class="btn small primary" disabled title="Show over the camera (P)">Show over camera</button><button id="btn-full-clear" class="btn small" disabled>Clear</button></div>
+      <div class="row"><button id="btn-media-add" class="btn small ghost">+ From this computer</button><input type="file" id="media-file" accept="image/*,video/*" multiple hidden></div>
+      <span class="hint" id="media-hint">Your church's uploads appear here when ShepherdPresents is linked.</span>
+    </section>
     <section class="panel">
       <h2>Lower third</h2>
       <input id="lt1" placeholder="Name, e.g. Pastor Jane Smith">

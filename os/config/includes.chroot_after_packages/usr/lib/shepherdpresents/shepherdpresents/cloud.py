@@ -370,6 +370,12 @@ def _walk_refs(items, fn):
         for s in it.get("slides") or []:
             if isinstance(s, dict) and s.get("image"):
                 s["image"] = fn(s["image"])
+        for k in ("overlay", "stream"):          # picture on top of slides; lower-third graphic
+            sub = it.get(k)
+            if isinstance(sub, dict):
+                for kk in ("ref", "image"):
+                    if sub.get(kk):
+                        sub[kk] = fn(sub[kk])
         out.append(it)
     return out
 

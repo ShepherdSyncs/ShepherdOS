@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QStatusBar, QTableWidget, QTableWidgetItem, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QMenu,
 )
 
-from . import account_ui, cloud, model, render
+from . import account_ui, cloud, model, render, stream_link
 from .model import Context, Service, ServiceItem, Song, SYSTEM_DATA, USER_DATA, VIDEO_EXT, IMAGE_EXT
 from .output import ConfidenceWindow, OutputWindow, SlideView, VideoBackground, auto_screens, place_on_screen
 
@@ -343,6 +343,164 @@ class CCLIReport(QDialog):
 
 
 # ------------------------------------------------------------------ main window
+def media_choices(files, images_only=True):
+    out = []
+    for f in files:
+        if images_only and f.lower().endswith(VIDEO_EXT):
+            continue
+        out.append((model.media_name(f), f))
+    return out
+
+
+class StreamDialog(QDialog):
+    """Link to ShepherdStream by its phone code."""
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main
+        self.setWindowTitle("Link to ShepherdStream"); self.setMinimumWidth(480)
+        lay = QVBoxLayout(self)
+        t = QLabel("Send the lyrics and Bible verses on screen, lower thirds and pictures to your livestream. "
+                   "ShepherdStream can be on this computer or another one. In ShepherdStream, the code is next to "
+                   "<b>Phone code</b> at the top.")
+        t.setWordWrap(True); lay.addWidget(t)
+        self.code = QLineEdit(stream_link.pretty_code(main.stream.code)); self.code.setPlaceholderText("ABCD-EFGH")
+        f = self.code.font(); f.setPointSize(f.pointSize() + 6); self.code.setFont(f); self.code.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.code.textEdited.connect(lambda t: self.code.setText(stream_link.pretty_code(stream_link.clean_code(t))))
+        lay.addWidget(self.code)
+        local = stream_link.local_studio_code()
+        if local:
+            b = QPushButton(f"Use ShepherdStream on this computer ({stream_link.pretty_code(local)})")
+            b.clicked.connect(lambda: self.code.setText(stream_link.pretty_code(local))); lay.addWidget(b)
+        self.state = QLabel(""); self.state.setObjectName("hint"); self.state.setWordWrap(True); lay.addWidget(self.state)
+        main.stream.status.connect(self._show); self._show({"state": main.stream._cur})
+        bb = QDialogButtonBox()
+        unlink = bb.addButton("Unlink", QDialogButtonBox.ButtonRole.DestructiveRole); unlink.clicked.connect(self._unlink)
+        unlink.setVisible(bool(main.stream.code))
+        link = bb.addButton("Link", QDialogButtonBox.ButtonRole.AcceptRole); link.setObjectName("primary"); link.clicked.connect(self._link)
+        bb.addButton(QDialogButtonBox.StandardButton.Close).clicked.connect(self.reject)
+        lay.addWidget(bb)
+        if not main.stream.available:
+            self.state.setText("This copy of ShepherdPresents can't link to ShepherdStream. Install the latest update.")
+            link.setEnabled(False)
+
+    def _show(self, st):
+        self.state.setText({"off": "Not linked.", "connecting": "Connecting…",
+                            "waiting": "Looking for ShepherdStream with that code… Make sure it's open.",
+                            "linked": "Linked. ShepherdStream is getting what you show.",
+                            "error": "Can't reach the connection service. Check the internet."}.get(st.get("state"), ""))
+
+    def _link(self):
+        c = stream_link.clean_code(self.code.text())
+        if len(c) != 8:
+            self.state.setText("The code has 8 letters and numbers, like ABCD-EFGH."); return
+        self.main.link_stream(c); self.accept()
+
+    def _unlink(self):
+        self.main.link_stream(""); self.accept()
+
+    def done(self, r):
+        try:
+            self.main.stream.status.disconnect(self._show)
+        except TypeError:
+            pass
+        super().done(r)
+
+
+class LowerThirdDialog(QDialog):
+    def __init__(self, main, data=None):
+        super().__init__(main)
+        self.main = main
+        self.setWindowTitle("Lower third for the livestream"); self.setMinimumWidth(560)
+        d = data or {}
+        lay = QVBoxLayout(self)
+        t = QLabel("Shows at the bottom of the livestream picture, over the camera. It isn't shown on the projector.")
+        t.setObjectName("hint"); t.setWordWrap(True); lay.addWidget(t)
+        self.l1 = QLineEdit(d.get("line1", "")); self.l1.setPlaceholderText("Name, e.g. Pastor Jane Smith")
+        self.l2 = QLineEdit(d.get("line2", "")); self.l2.setPlaceholderText("Second line, e.g. Sermon: The Good Shepherd")
+        self.img = QComboBox(); self.img.addItem("No graphic, use the words above", "")
+        for name, f in media_choices(main.media_files()):
+            self.img.addItem(name, f)
+        if d.get("image"):
+            i = self.img.findData(d["image"])
+            if i < 0:
+                self.img.addItem(model.media_name(d["image"]), d["image"]); i = self.img.count() - 1
+            self.img.setCurrentIndex(i)
+        form = QFormLayout(); form.addRow("First line", self.l1); form.addRow("Second line", self.l2)
+        form.addRow("Or your own graphic", self.img)
+        lay.addLayout(form)
+        h = QLabel("A PNG with a see-through background works best; a 16:9 one covers the whole picture.")
+        h.setObjectName("hint"); h.setWordWrap(True); lay.addWidget(h)
+        self.preview = SlideView(main.ctx, None, fade_ms=0); self.preview.setMinimumSize(480, 270); lay.addWidget(self.preview, 1)
+        for w in (self.l1, self.l2):
+            w.textChanged.connect(self._show)
+        self.img.currentIndexChanged.connect(self._show)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._save); bb.rejected.connect(self.reject); lay.addWidget(bb)
+        self._show()
+
+    def values(self):
+        return {"line1": self.l1.text().strip(), "line2": self.l2.text().strip(), "image": self.img.currentData() or ""}
+
+    def _show(self):
+        self.preview.show_slide({"kind": "lowerthird", **self.values()}, animate=False)
+
+    def _save(self):
+        v = self.values()
+        if v["line1"] or v["line2"] or v["image"]:
+            self.accept()
+
+
+class OverlayDialog(QDialog):
+    """A picture or logo on top of an item's slides."""
+    def __init__(self, main, item):
+        super().__init__(main)
+        self.main, self.item = main, item
+        self.setWindowTitle("Picture on top of the slides"); self.setMinimumWidth(600)
+        ov = item.data.get("overlay") or {}
+        lay = QVBoxLayout(self)
+        t = QLabel(f"Puts a picture or logo over the words of “{item.title(main.ctx)}”."); t.setObjectName("hint"); lay.addWidget(t)
+        self.pic = QComboBox(); self.pic.addItem("No picture", "")
+        for name, f in media_choices(main.media_files()):
+            self.pic.addItem(name, f)
+        if ov.get("ref"):
+            i = self.pic.findData(ov["ref"])
+            if i < 0:
+                self.pic.addItem(model.media_name(ov["ref"]), ov["ref"]); i = self.pic.count() - 1
+            self.pic.setCurrentIndex(i)
+        self.pos = QComboBox()
+        for label, v in (("Top right", "tr"), ("Top left", "tl"), ("Bottom right", "br"), ("Bottom left", "bl"), ("Middle", "center")):
+            self.pos.addItem(label, v)
+        self.pos.setCurrentIndex(max(0, self.pos.findData(ov.get("pos", "tr"))))
+        self.size = QSpinBox(); self.size.setRange(5, 100); self.size.setSuffix(" % of the width"); self.size.setValue(int(ov.get("size", 20)))
+        form = QFormLayout(); form.addRow("Picture", self.pic); form.addRow("Where", self.pos); form.addRow("Size", self.size)
+        lay.addLayout(form)
+        self.preview = SlideView(main.ctx, None, fade_ms=0); self.preview.setMinimumSize(480, 270); lay.addWidget(self.preview, 1)
+        self.pic.currentIndexChanged.connect(self._show); self.pos.currentIndexChanged.connect(self._show); self.size.valueChanged.connect(self._show)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._save); bb.rejected.connect(self.reject); lay.addWidget(bb)
+        self._show()
+
+    def value(self):
+        ref = self.pic.currentData()
+        return {"ref": ref, "pos": self.pos.currentData(), "size": self.size.value()} if ref else None
+
+    def _show(self):
+        slides = self.item.slides(self.main.ctx)
+        sl = dict(slides[0]) if slides else {"kind": "blank"}
+        sl.pop("overlay", None)
+        if self.value():
+            sl["overlay"] = self.value()
+        self.preview.show_slide(sl, animate=False)
+
+    def _save(self):
+        v = self.value()
+        if v:
+            self.item.data["overlay"] = v
+        else:
+            self.item.data.pop("overlay", None)
+        self.accept()
+
+
 class Main(QMainWindow):
     def __init__(self, account=None):
         super().__init__()
@@ -360,13 +518,24 @@ class Main(QMainWindow):
         self.live = {"item": None, "slides": [], "index": -1}
         self.state = "normal"
         self.loop_timer = QTimer(self); self.loop_timer.timeout.connect(self._loop_next)
+        who = (account.user_name if account is not None and account.signed_in else "") or "ShepherdPresents"
+        self.stream = stream_link.StreamLink(f"{who} ({cloud.device_name()})", cloud._CTX)
+        self.stream_lower = None      # the lower third on the livestream: {"key", "line1", "line2", "image"}
+        self.stream_full = None       # picture or video over the camera: {"ref", "fit"}
+        self._url_cache = {}
         self._build_ui()
+        self.stream.status.connect(self._stream_status)
         self._load_logo()
         self._open_last()
         self.statusBar().showMessage("Ready. Click a slide to put it on screen. Space or → for next, ← for previous.")
         if self.store is not None:
             self.sync_timer = QTimer(self); self.sync_timer.setInterval(20000); self.sync_timer.timeout.connect(self._sync)
             self.sync_timer.start(); QTimer.singleShot(500, lambda: self._sync(manual=True))
+        # link to ShepherdStream: the code used last time, or ShepherdStream open on this computer
+        self.stream_conf = os.path.join(USER_DATA, "stream.json")
+        self._auto_stream()
+        self.stream_timer = QTimer(self); self.stream_timer.setInterval(10000); self.stream_timer.timeout.connect(self._auto_stream)
+        self.stream_timer.start()
 
     # ---------- layout
     def _build_ui(self):
@@ -388,6 +557,9 @@ class Main(QMainWindow):
         self.a_clear = act("Clear words", "edit-clear", lambda c: self.set_state("clear", c), "C", True, "Hide the words, keep the background (C)")
         self.a_logo = act("Logo", "emblem-favorite", lambda c: self.set_state("logo", c), "L", True, "Show your church logo (L)")
         tb.widgetForAction(self.a_black).setObjectName("danger")
+        tb.addSeparator()
+        self.a_stream = act("Stream", "network-transmit", self.open_stream, None, False,
+                            "Send lyrics, lower thirds and pictures to ShepherdStream")
         spacer = QWidget(); spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred); tb.addWidget(spacer)
         self.a_ccli = act("CCLI report", "x-office-spreadsheet", self.ccli_report)
         self.a_settings = act("Settings", "preferences-system", self.open_settings, "Ctrl+,")
@@ -454,6 +626,8 @@ class Main(QMainWindow):
         media_tab = panel("Backgrounds and media", self.media_list,
                           row(button("Use behind selected item", self.media_background, True),
                               button("Add to service", self.media_add)),
+                          row(button("Add over background", self.media_add_contain, tip="Show the picture over the slide background, not filling the screen"),
+                              button("Show on stream", self.media_to_stream, tip="Full screen over the camera on the livestream")),
                           row(button("Make default background", self.media_default), button("Add your own…", self.media_import)),
                           hint="Videos marked ▶ loop quietly behind the words. Add a video to the service on its own to play it with sound.")
         self.lib.addTab(media_tab, "Media")
@@ -466,6 +640,8 @@ class Main(QMainWindow):
         self.svc_list.itemDoubleClicked.connect(self._edit_item)
         svc = panel("Service plan", self.svc_name, self.svc_list,
                     row(button("+ Announcements", self.add_announcements), button("+ Blank", self.add_blank)),
+                    row(button("+ Lower third", self.add_lower_third, tip="A name or title for the livestream"),
+                        button("Picture on top…", self.edit_overlay, tip="Put a picture or logo on top of this item's slides")),
                     row(button("Edit", lambda: self._edit_item(None)), button("Remove", self.remove_item),
                         button("↑", lambda: self.move_item(-1)), button("↓", lambda: self.move_item(1))))
 
@@ -477,7 +653,8 @@ class Main(QMainWindow):
         self.slide_grid.setSpacing(6); self.slide_grid.setUniformItemSizes(True)
         self.slide_grid.itemClicked.connect(lambda it: self.go_live(self.svc_list.currentRow(), self.slide_grid.row(it)))
         center = QWidget(); cl = QVBoxLayout(center); cl.setContentsMargins(10, 10, 10, 10)
-        cl.addWidget(self.slide_title); cl.addWidget(self.slide_grid, 1)
+        self.slide_stream_btn = button("Show on stream", self._slide_stream_clicked, True); self.slide_stream_btn.hide()
+        cl.addLayout(row(self.slide_title, self.slide_stream_btn, stretch_first=True)); cl.addWidget(self.slide_grid, 1)
         hint = QLabel("Click a slide to show it. Space or → next, ← previous, B black, C clear, L logo.")
         hint.setObjectName("hint"); hint.setWordWrap(True); cl.addWidget(hint)
 
@@ -501,6 +678,20 @@ class Main(QMainWindow):
         rl.addSpacing(12); rl.addLayout(row(st, self.stage_state))
         rl.addLayout(row(self.stage_msg, button("Send", self.send_stage), button("Clear", self.clear_stage), stretch_first=True))
         rl.addLayout(row(button("Restart service timer", self.confidence.reset_timer)))
+        sg = QLabel("STREAM"); sg.setStyleSheet("background:#2fb36c;color:white;border-radius:4px;padding:1px 8px;font-weight:700;")
+        self.stream_state = QLabel("Not linked"); self.stream_state.setObjectName("hint")
+        self.stream_lyrics = QCheckBox("Lyrics and Bible verses on the stream")
+        self.stream_lyrics.setChecked(bool(self.ctx.settings.get("stream_lyrics", True)))
+        self.stream_lyrics.toggled.connect(self._stream_lyrics_toggled)
+        self.stream_lower_label = QLabel(""); self.stream_lower_label.setObjectName("hint")
+        self.stream_full_label = QLabel(""); self.stream_full_label.setObjectName("hint")
+        self.stream_lower_btn = button("Hide", lambda: self._set_stream_lower(None))
+        self.stream_full_btn = button("Clear", lambda: self._set_stream_full(None))
+        self.stream_box = QWidget(); sb = QVBoxLayout(self.stream_box); sb.setContentsMargins(0, 0, 0, 0)
+        sb.addLayout(row(sg, self.stream_state)); sb.addWidget(self.stream_lyrics)
+        sb.addLayout(row(self.stream_lower_label, self.stream_lower_btn, stretch_first=True))
+        sb.addLayout(row(self.stream_full_label, self.stream_full_btn, stretch_first=True))
+        rl.addSpacing(12); rl.addWidget(self.stream_box)
         rl.addStretch(1)
 
         split = QSplitter(Qt.Orientation.Horizontal)
@@ -609,9 +800,26 @@ class Main(QMainWindow):
                  + (self.store.media_files() if self.store is not None else []))
         files = [f for f in files if not (f.lower().endswith(".jpg") and os.path.exists(os.path.splitext(f)[0] + ".mp4"))]
         for f in files:
-            it = QListWidgetItem(QIcon(media_thumb(f)), os.path.splitext(os.path.basename(f))[0])
+            it = QListWidgetItem(QIcon(media_thumb(f)), model.media_name(f))
             it.setData(Qt.ItemDataRole.UserRole, f); it.setToolTip(f)
             self.media_list.addItem(it)
+
+    def media_files(self):
+        files = (model.list_media(os.path.join(SYSTEM_DATA, "backgrounds")) + model.list_media(os.path.join(SYSTEM_DATA, "loops"))
+                 + model.list_media(os.path.join(USER_DATA, "media"))
+                 + (self.store.media_files() if self.store is not None else []))
+        return [f for f in files if not (f.lower().endswith(".jpg") and os.path.exists(os.path.splitext(f)[0] + ".mp4"))]
+
+    def media_add_contain(self):
+        p = self._media_path()
+        if not p: return
+        if p.lower().endswith(VIDEO_EXT):
+            self.statusBar().showMessage("Videos fill the screen. Use Add to service for a video.", 6000); return
+        self._add_item(ServiceItem("media", path=p, fit="contain"))
+
+    def media_to_stream(self):
+        p = self._media_path()
+        if p: self._set_stream_full(None if self.stream_full and self.stream_full["ref"] == p else {"ref": p})
 
     def _media_path(self):
         it = self.media_list.currentItem()
@@ -683,6 +891,20 @@ class Main(QMainWindow):
         elif it.kind == "announcements":
             if AnnouncementsEditor(self.ctx, it, self).exec():
                 self._changed(); self._select_item(i)
+        elif it.is_lower_third:
+            d = LowerThirdDialog(self, it.data["stream"])
+            if d.exec():
+                was = self.stream_lower and self.stream_lower["key"] == self._lower_key(it)
+                self.service.items[i] = ServiceItem.lower_third(**d.values())
+                self._changed(); self._select_item(i)
+                if was: self._toggle_lower(self.service.items[i], force=True)
+        elif it.kind == "media":
+            if it.data.get("fit") == "contain":
+                it.data.pop("fit", None)
+            elif not it.data.get("path", "").lower().endswith(VIDEO_EXT):
+                it.data["fit"] = "contain"
+            self._changed(); self._select_item(i)
+            self.statusBar().showMessage("Shown over the background." if it.data.get("fit") else "Fills the screen.", 4000)
         elif it.kind == "scripture":
             self.lib.setCurrentIndex(1); self.ref.setText(it.data["ref"])
             self.tr_box.setCurrentIndex(max(0, self.tr_box.findData(it.data.get("tr"))))
@@ -747,20 +969,230 @@ class Main(QMainWindow):
     def _select_item(self, i):
         self.slide_grid.clear()
         if i < 0 or i >= len(self.service.items):
-            self.slide_title.setText(""); return
+            self.slide_title.setText(""); self.slide_stream_btn.hide(); return
         item = self.service.items[i]
         self.slide_title.setText(item.title(self.ctx))
+        self._update_slide_stream_btn()
         for k, sl in enumerate(item.slides(self.ctx)):
             li = QListWidgetItem(QIcon(thumb(self.ctx, sl)), sl.get("label", ""))
             self.slide_grid.addItem(li)
             if self.live["item"] == i and k == self.live["index"]:
                 li.setSelected(True)
 
+    def add_lower_third(self):
+        d = LowerThirdDialog(self)
+        if d.exec():
+            self._add_item(ServiceItem.lower_third(**d.values()))
+
+    def edit_overlay(self):
+        i = self.svc_list.currentRow()
+        if i < 0 or self.service.items[i].is_lower_third:
+            self.statusBar().showMessage("Choose a song, verse or other item in the service plan first.", 5000); return
+        if OverlayDialog(self, self.service.items[i]).exec():
+            self._changed(); self._select_item(i)
+            if self.live["item"] == i:
+                self.live["slides"] = self.service.items[i].slides(self.ctx); self._present()
+
+    # ---------- livestream (ShepherdStream)
+    def open_stream(self):
+        StreamDialog(self).exec()
+
+    def _read_stream_conf(self):
+        try:
+            import json
+            with open(self.stream_conf, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def link_stream(self, code):
+        import json
+        try:
+            with open(self.stream_conf, "w", encoding="utf-8") as f:
+                json.dump({"code": code, "auto": False}, f)
+        except OSError:
+            pass
+        if code: self.stream.link(code)
+        else: self.stream.unlink()
+
+    def _auto_stream(self):
+        if not self.stream.available:
+            return
+        if self.stream.up and time.time() - getattr(self, "_lib_at", 0) > 3600:
+            self._send_library()          # web links to church uploads last a few hours
+        conf = self._read_stream_conf()
+        code = conf.get("code") if "code" in conf else None
+        if code == "" and not conf.get("auto", True):
+            return                     # unlinked on purpose
+        local = stream_link.local_studio_code()
+        want = code or local
+        if want and want != self.stream.code:
+            self.stream.link(want)
+        elif not want and local and self.stream.code != local:
+            self.stream.link(local)
+
+    def _stream_status(self, st):
+        state = st.get("state")
+        studio = st.get("studio") or {}
+        text = {"off": "Not linked", "connecting": "Connecting…", "waiting": "Waiting for ShepherdStream…",
+                "linked": "Linked to ShepherdStream", "error": "Can't reach the connection service"}.get(state, "")
+        if state == "linked" and studio.get("allow") is False:
+            text += " · it has turned off pictures and lower thirds from here"
+        elif state == "linked" and studio.get("lyrics") is False and self.stream_lyrics.isChecked():
+            text += " · it has turned off lyrics"
+        self.stream_state.setText(text)
+        self.a_stream.setText("Stream ●" if state == "linked" else "Stream")
+        if state in ("waiting", "linked") and not getattr(self, "_lib_sent", False):
+            self._lib_sent = True; self._send_library()
+        if state in ("off", "error"):
+            self._lib_sent = False
+        self._update_stream_labels()
+
+    def _stream_lyrics_toggled(self, on):
+        self.ctx.settings["stream_lyrics"] = bool(on); self.ctx.settings.save()
+        self._stream_lyrics()
+
+    def _stream_lyrics(self):
+        if not hasattr(self, "stream"): return
+        slide = self.live["slides"][self.live["index"]] if self.live["slides"] and 0 <= self.live["index"] < len(self.live["slides"]) else None
+        lyr = None
+        if slide and self.state == "normal" and self.stream_lyrics.isChecked() and slide.get("text"):
+            if slide.get("kind") == "song":
+                lyr = {"kind": "song", "text": slide["text"]}
+            elif slide.get("kind") == "scripture":
+                lyr = {"kind": "scripture", "text": slide["text"], "ref": slide.get("footer") or slide.get("label", "")}
+        self.stream.update(lyrics=lyr)
+
+    def _ref(self, path):
+        """A local file → how ShepherdStream finds it: sys:… (comes with ShepherdPresents) or cloud:<id> (church upload)."""
+        if not path: return None
+        if self.store is not None:
+            r = cloud._ref_to_cloud(path, self.store, [])
+        else:
+            sysdir = os.path.abspath(SYSTEM_DATA)
+            r = "sys:" + os.path.relpath(os.path.abspath(path), sysdir).replace(os.sep, "/") if os.path.abspath(path).startswith(sysdir + os.sep) else None
+        return r if r and (r.startswith("sys:") or r.startswith("cloud:")) else None
+
+    def _media_payload(self, path, extra=None, url=None):
+        ref = self._ref(path)
+        if not ref: return None
+        kind = "video" if path.lower().endswith(VIDEO_EXT) else "image"
+        d = {"id": ref, "ref": ref, "kind": kind, "name": model.media_name(path), **(extra or {})}
+        if url:
+            d["url"] = url
+        return d
+
+    def _signed_url(self, ref):
+        """Signed web address for a church upload (ShepherdStream fetches it); runs on a background thread."""
+        hit = self._url_cache.get(ref)
+        if hit and hit[1] > time.time():
+            return hit[0]
+        r = cloud.call("media_url", self.account.token, id=ref[6:])
+        self._url_cache[ref] = (r.get("url"), time.time() + 5 * 3600)
+        return r.get("url")
+
+    def _with_url(self, path, extra, apply):
+        """Build what ShepherdStream needs for a file, fetching a web link for church uploads first."""
+        ref = self._ref(path)
+        if not ref:
+            self.statusBar().showMessage("ShepherdStream can only show pictures that come with ShepherdPresents or are uploaded to your church.", 8000)
+            return
+        if ref.startswith("cloud:") and self.account is not None and self.account.signed_in:
+            def done(url, err):
+                if err: self.statusBar().showMessage(str(err), 6000)
+                apply(self._media_payload(path, extra, url))
+            self._bg_url = account_ui.Bg(lambda: self._signed_url(ref), done, self)
+        else:
+            apply(self._media_payload(path, extra))
+
+    def _send_library(self):
+        if self.account is None or not self.account.signed_in:
+            return
+        self._lib_at = time.time()
+        files = [f for f in self.media_files() if self._ref(f)]
+        def work():
+            out = []
+            for f in files[:150]:
+                ref = self._ref(f)
+                url = self._signed_url(ref) if ref.startswith("cloud:") else None
+                d = self._media_payload(f, None, url)
+                if f.lower().endswith(VIDEO_EXT) and ref.startswith("sys:"):
+                    d["poster"] = ref[:-4] + ".jpg"
+                out.append(d)
+            return out
+        self._bg_lib = account_ui.Bg(work, lambda lib, err: lib and self.stream.library(lib), self)
+
+    def _lower_key(self, item):
+        import json
+        return json.dumps(item.data.get("stream"), sort_keys=True)
+
+    def _toggle_lower(self, item, force=False):
+        key = self._lower_key(item)
+        if self.stream_lower and self.stream_lower["key"] == key and not force:
+            self._set_stream_lower(None)
+        else:
+            st = item.data["stream"]
+            self._set_stream_lower({"key": key, "line1": st.get("line1", ""), "line2": st.get("line2", ""), "image": st.get("image", "")})
+        if not self.stream.up:
+            self.statusBar().showMessage("Link ShepherdStream (Stream at the top) to show lower thirds on the livestream.", 8000)
+
+    def _set_stream_lower(self, lower):
+        self.stream_lower = lower
+        if lower is None:
+            self.stream.update(lower=None)
+        elif lower.get("image"):
+            self._with_url(lower["image"], {"line1": lower["line1"], "line2": lower["line2"]}, lambda d: self.stream.update(lower=d) if self.stream_lower is lower else None)
+        else:
+            self.stream.update(lower={"line1": lower["line1"], "line2": lower["line2"]})
+        self._update_stream_labels(); self._update_slide_stream_btn()
+
+    def _set_stream_full(self, full):
+        self.stream_full = full
+        if full is None:
+            self.stream.update(full=None)
+        else:
+            self._with_url(full["ref"], {"fit": full.get("fit") or "cover"}, lambda d: self.stream.update(full=d) if self.stream_full is full else None)
+        self._update_stream_labels(); self._update_slide_stream_btn()
+
+    def _update_stream_labels(self):
+        up = self.stream.up
+        self.stream_lyrics.setEnabled(up)
+        lw = self.stream_lower
+        self.stream_lower_label.setText(f"Lower third: {lw['line1'] or model.media_name(lw['image'])}" if lw else "")
+        self.stream_lower_btn.setVisible(bool(lw))
+        fw = self.stream_full
+        self.stream_full_label.setText(f"Over the camera: {model.media_name(fw['ref'])}" if fw else "")
+        self.stream_full_btn.setVisible(bool(fw))
+
+    def _update_slide_stream_btn(self):
+        i = self.svc_list.currentRow()
+        it = self.service.items[i] if 0 <= i < len(self.service.items) else None
+        if it is not None and it.is_lower_third:
+            on = bool(self.stream_lower and self.stream_lower["key"] == self._lower_key(it))
+            self.slide_stream_btn.setText("Hide from stream" if on else "Show on stream"); self.slide_stream_btn.show()
+        elif it is not None and it.kind == "media":
+            on = bool(self.stream_full and self.stream_full["ref"] == it.data.get("path"))
+            self.slide_stream_btn.setText("Take off stream" if on else "Show on stream"); self.slide_stream_btn.show()
+        else:
+            self.slide_stream_btn.hide()
+
+    def _slide_stream_clicked(self):
+        i = self.svc_list.currentRow()
+        if not 0 <= i < len(self.service.items): return
+        it = self.service.items[i]
+        if it.is_lower_third:
+            self._toggle_lower(it)
+        elif it.kind == "media":
+            p = it.data.get("path")
+            self._set_stream_full(None if self.stream_full and self.stream_full["ref"] == p else {"ref": p, "fit": it.data.get("fit")})
+
     # ---------- going live
     def go_live(self, item_idx, slide_idx):
         if item_idx is None or item_idx < 0 or item_idx >= len(self.service.items):
             return
         item = self.service.items[item_idx]
+        if item.is_lower_third:      # for the livestream only; the projector stays as it is
+            self._toggle_lower(item); return
         slides = item.slides(self.ctx)
         if not slides: return
         slide_idx = max(0, min(slide_idx, len(slides) - 1))
@@ -798,13 +1230,14 @@ class Main(QMainWindow):
         self.next_view.show_slide(nxt, "normal", animate=False)
         self.next_label.setText(nxt.get("label", "") if nxt else "End of service")
         self.confidence.set_slides(slide, nxt, self.state)
+        self._stream_lyrics()
 
     def _peek_next(self):
         if self.live["item"] is None: return None
         if self.live["index"] + 1 < len(self.live["slides"]):
             return self.live["slides"][self.live["index"] + 1]
-        nxt = self.live["item"] + 1
-        if nxt < len(self.service.items):
+        nxt = self._step_item(self.live["item"], 1)
+        if nxt is not None:
             s = self.service.items[nxt].slides(self.ctx)
             return s[0] if s else None
         return None
@@ -815,17 +1248,28 @@ class Main(QMainWindow):
             return
         if self.live["index"] + 1 < len(self.live["slides"]):
             self.go_live(self.live["item"], self.live["index"] + 1)
-        elif self.live["item"] + 1 < len(self.service.items):
-            self.svc_list.setCurrentRow(self.live["item"] + 1)
-            self.go_live(self.live["item"] + 1, 0)
+        else:
+            n = self._step_item(self.live["item"], 1)
+            if n is not None:
+                self.svc_list.setCurrentRow(n)
+                self.go_live(n, 0)
 
     def prev_slide(self):
         if self.live["item"] is None: return
         if self.live["index"] > 0:
             self.go_live(self.live["item"], self.live["index"] - 1)
-        elif self.live["item"] > 0:
-            self.svc_list.setCurrentRow(self.live["item"] - 1)
-            self.go_live(self.live["item"] - 1, len(self.service.items[self.live["item"] - 1].slides(self.ctx)) - 1)
+        else:
+            n = self._step_item(self.live["item"], -1)
+            if n is not None:
+                self.svc_list.setCurrentRow(n)
+                self.go_live(n, len(self.service.items[n].slides(self.ctx)) - 1)
+
+    def _step_item(self, i, d):
+        """The next (d=1) or previous (d=-1) item to show, skipping lower thirds (they're for the livestream)."""
+        n = i + d
+        while 0 <= n < len(self.service.items) and self.service.items[n].is_lower_third:
+            n += d
+        return n if 0 <= n < len(self.service.items) else None
 
     def _loop_next(self):
         n = len(self.live["slides"])
@@ -1137,6 +1581,7 @@ class Main(QMainWindow):
 
     def closeEvent(self, e):
         self.output.close(); self.confidence.close(); self.video.stop()
+        self.stream.stop()
         self._changed()
         super().closeEvent(e)
 

@@ -20,6 +20,9 @@ CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/
 SETTINGS = os.path.join(CONF_DIR, "settings.json")
 LOGO = os.path.join(CONF_DIR, "logo.png")
 BACKGROUNDS = os.environ.get("SS_BACKGROUNDS", "/usr/share/shepherdpresents/backgrounds")
+PRESENTS_SHARE = os.path.dirname(BACKGROUNDS)
+# The studio's code is written here so ShepherdPresents on this computer can link to it by itself.
+STUDIO_FILE = os.path.join(CONF_DIR, "studio.json")
 
 DEFAULTS = {
     "church_name": "",
@@ -245,6 +248,28 @@ def make_app(token):
             raise web.HTTPNotFound()
         return web.FileResponse(p)
 
+    async def presents_asset(req):
+        # ShepherdPresents' built-in backgrounds and loops, served from here so the program picture stays same-origin
+        kind = req.match_info["kind"]
+        if kind not in ("backgrounds", "loops"):
+            raise web.HTTPNotFound()
+        p = os.path.join(PRESENTS_SHARE, kind, os.path.basename(req.match_info["name"]))
+        if not os.path.isfile(p):
+            raise web.HTTPNotFound()
+        return web.FileResponse(p)
+
+    async def studio_code(req):
+        check(req)
+        body = await req.json()
+        code = re.sub(r"[^A-Z0-9]", "", str(body.get("code", "")).upper())[:16]
+        os.makedirs(CONF_DIR, exist_ok=True)
+        tmp = STUDIO_FILE + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"code": code, "pid": os.getpid()}, f)
+        os.replace(tmp, STUDIO_FILE)
+        return web.json_response({"ok": True})
+
     async def open_folder(req):
         check(req)
         d = os.path.expanduser(load_settings()["record_dir"])
@@ -289,6 +314,8 @@ def make_app(token):
     app.router.add_get("/api/logo", get_logo)
     app.router.add_post("/api/open-recordings", open_folder)
     app.router.add_get("/backgrounds/{name}", background)
+    app.router.add_get("/presents-assets/{kind}/{name}", presents_asset)
+    app.router.add_post("/api/studio-code", studio_code)
     app.router.add_get("/ws/output", output_ws)
     app.router.add_static("/static/", STATIC, append_version=False)
     return app
