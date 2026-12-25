@@ -1,5 +1,11 @@
 [
  {
+  "version": "0.5.9",
+  "codename": "Numbers",
+  "date": "December 25, 2026",
+  "notes": "- ShepherdPresents fits smaller screens: the toolbar no longer runs off the edge, so Settings and your church's menu are always visible."
+ },
+ {
   "version": "0.5.8",
   "codename": "Numbers",
   "date": "December 25, 2026",
