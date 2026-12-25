@@ -31,6 +31,11 @@ def pretty_code(c):
     return c[:4] + "-" + c[4:] if len(c) > 4 else c
 
 
+def lower_thirds_url(code, bg=None):
+    """The web page that shows lyrics and lower thirds in OBS, vMix and other streaming apps."""
+    return f"https://app.shepherdsyncs.com/presents/lower-thirds?code={code}" + (f"&bg={bg}" if bg else "")
+
+
 def local_studio_code():
     """The phone code of a ShepherdStream studio running on this computer, if any."""
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")

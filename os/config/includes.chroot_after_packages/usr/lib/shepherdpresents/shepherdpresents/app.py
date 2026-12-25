@@ -5,8 +5,8 @@ import shutil
 import sys
 import time
 
-from PyQt6.QtCore import QProcess, QSize, Qt, QTimer, QRectF
-from PyQt6.QtGui import QAction, QColor, QFont, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap
+from PyQt6.QtCore import QProcess, QSize, Qt, QTimer, QRectF, QUrl
+from PyQt6.QtGui import QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFileDialog,
     QFontComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
@@ -357,7 +357,7 @@ class StreamDialog(QDialog):
     def __init__(self, main):
         super().__init__(main)
         self.main = main
-        self.setWindowTitle("Link to ShepherdStream"); self.setMinimumWidth(480)
+        self.setWindowTitle("Lyrics and lower thirds on your livestream"); self.setMinimumWidth(620)
         lay = QVBoxLayout(self)
         t = QLabel("Send the lyrics and Bible verses on screen, lower thirds and pictures to your livestream. "
                    "ShepherdStream can be on this computer or another one. In ShepherdStream, the code is next to "
@@ -371,8 +371,21 @@ class StreamDialog(QDialog):
         if local:
             b = QPushButton(f"Use ShepherdStream on this computer ({stream_link.pretty_code(local)})")
             b.clicked.connect(lambda: self.code.setText(stream_link.pretty_code(local))); lay.addWidget(b)
+        # churches that stream with OBS, vMix, Ecamm…: a web page that shows just the words and lower thirds
+        h = QLabel("<b>With OBS, vMix, Ecamm or another streaming app</b>"); lay.addSpacing(8); lay.addWidget(h)
+        self.obs_hint = QLabel("Get a web address to add to your streaming app. It shows just the words, lower thirds "
+                               "and pictures, over a see-through or green background.")
+        self.obs_hint.setObjectName("hint"); self.obs_hint.setWordWrap(True); lay.addWidget(self.obs_hint)
+        self.obs_url = QLineEdit(); self.obs_url.setReadOnly(True)
+        self.obs_copy = QPushButton("Copy"); self.obs_copy.clicked.connect(self._copy)
+        self.obs_green = QPushButton("Open green-screen window"); self.obs_green.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(stream_link.lower_thirds_url(self.obs_code, "green"))))
+        self.obs_setup = QPushButton("Set up lower thirds for my streaming app"); self.obs_setup.clicked.connect(self._setup_obs)
+        lay.addLayout(row(self.obs_url, self.obs_copy, stretch_first=True)); lay.addLayout(row(self.obs_green, self.obs_setup))
+        self.obs_code = main.stream_obs_code()
+        self._show_obs(main.stream.code and main.stream.code == self.obs_code)
         self.state = QLabel(""); self.state.setObjectName("hint"); self.state.setWordWrap(True); lay.addWidget(self.state)
-        main.stream.status.connect(self._show); self._show({"state": main.stream._cur})
+        main.stream.status.connect(self._show); self._show({"state": main.stream._cur, "studio": main.stream.studio})
         bb = QDialogButtonBox()
         unlink = bb.addButton("Unlink", QDialogButtonBox.ButtonRole.DestructiveRole); unlink.clicked.connect(self._unlink)
         unlink.setVisible(bool(main.stream.code))
@@ -383,10 +396,30 @@ class StreamDialog(QDialog):
             self.state.setText("This copy of ShepherdPresents can't link to ShepherdStream. Install the latest update.")
             link.setEnabled(False)
 
+    def _show_obs(self, on):
+        if on:
+            self.obs_url.setText(stream_link.lower_thirds_url(self.obs_code))
+            self.obs_hint.setText("Add this address as a <b>Browser source</b> (1920 × 1080). Its background is see-through, so the "
+                                  "words sit over your camera. No browser source? Open the green-screen window and use a window "
+                                  "capture with a chroma key.")
+        for w in (self.obs_url, self.obs_copy, self.obs_green):
+            w.setVisible(bool(on))
+        self.obs_setup.setVisible(not on)
+
+    def _setup_obs(self):
+        self.obs_code = self.main.stream_obs_code(create=True)
+        self.main.link_stream(self.obs_code, obs=True)
+        self.code.setText(stream_link.pretty_code(self.obs_code))
+        self._show_obs(True)
+
+    def _copy(self):
+        QApplication.clipboard().setText(self.obs_url.text()); self.obs_copy.setText("Copied")
+
     def _show(self, st):
+        lt = (st.get("studio") or {}).get("kind") == "lowerthirds"
         self.state.setText({"off": "Not linked.", "connecting": "Connecting…",
-                            "waiting": "Looking for ShepherdStream with that code… Make sure it's open.",
-                            "linked": "Linked. ShepherdStream is getting what you show.",
+                            "waiting": "Looking for ShepherdStream or the lower-thirds page with that code… Make sure it's open.",
+                            "linked": "Linked to the lower-thirds page." if lt else "Linked. ShepherdStream is getting what you show.",
                             "error": "Can't reach the connection service. Check the internet."}.get(st.get("state"), ""))
 
     def _link(self):
@@ -1005,11 +1038,20 @@ class Main(QMainWindow):
         except (OSError, ValueError):
             return {}
 
-    def link_stream(self, code):
+    def stream_obs_code(self, create=False):
+        """The code of this computer's lower-thirds page for streaming apps (kept, so the address stays the same)."""
+        c = self._read_stream_conf().get("obs") or ""
+        if not c and create:
+            import secrets
+            c = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+        return c
+
+    def link_stream(self, code, obs=False):
         import json
+        conf = self._read_stream_conf()
         try:
             with open(self.stream_conf, "w", encoding="utf-8") as f:
-                json.dump({"code": code, "auto": False}, f)
+                json.dump({"code": code, "auto": False, "obs": code if obs else conf.get("obs", "")}, f)
         except OSError:
             pass
         if code: self.stream.link(code)
@@ -1034,8 +1076,9 @@ class Main(QMainWindow):
     def _stream_status(self, st):
         state = st.get("state")
         studio = st.get("studio") or {}
-        text = {"off": "Not linked", "connecting": "Connecting…", "waiting": "Waiting for ShepherdStream…",
-                "linked": "Linked to ShepherdStream", "error": "Can't reach the connection service"}.get(state, "")
+        text = {"off": "Not linked", "connecting": "Connecting…", "waiting": "Waiting for ShepherdStream or the lower-thirds page…",
+                "linked": "Linked to the lower-thirds page" if studio.get("kind") == "lowerthirds" else "Linked to ShepherdStream",
+                "error": "Can't reach the connection service"}.get(state, "")
         if state == "linked" and studio.get("allow") is False:
             text += " · it has turned off pictures and lower thirds from here"
         elif state == "linked" and studio.get("lyrics") is False and self.stream_lyrics.isChecked():

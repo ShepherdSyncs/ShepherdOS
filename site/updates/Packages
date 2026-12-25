@@ -20,21 +20,21 @@ Description: ShepherdOS 0.5.10 (Numbers) desktop
 
 Package: shepherdos-desktop
 Architecture: amd64
-Version: 0.5.8
+Version: 0.5.11
 Priority: optional
 Section: misc
 Maintainer: ShepherdSyncs <updates@shepherdsyncs.com>
-Installed-Size: 31896
+Installed-Size: 31952
 Depends: python3, python3-pyqt6, libnotify-bin, policykit-1 | pkexec, apt
 Recommends: sudo, xorg, xfce4, xfce4-whiskermenu-plugin, xfce4-pulseaudio-plugin, xfce4-power-manager, xfce4-notifyd, xfce4-screenshooter, xfce4-taskmanager, xfce4-terminal, plank, thunar-archive-plugin, thunar-volman, gvfs-backends, file-roller, ristretto, mousepad, catfish, menulibre, mugshot, lightdm, slick-greeter, orchis-gtk-theme, papirus-icon-theme, fonts-inter, fonts-noto-color-emoji, fonts-dejavu, fonts-liberation2, network-manager-gnome, blueman, pipewire-audio, pavucontrol, cups, system-config-printer, firmware-linux-free, firmware-linux-nonfree, firmware-misc-nonfree, firmware-iwlwifi, firmware-realtek, firmware-atheros, intel-microcode, amd64-microcode, spice-vdagent, open-vm-tools-desktop, qemu-guest-agent, chromium, libreoffice-writer, libreoffice-calc, libreoffice-impress, libreoffice-gtk3, vlc, gnome-software, gnome-disk-utility, gparted, htop, curl, plymouth, plymouth-themes, python3-pyqt6, python3-pyqt6.qtmultimedia, firmware-amd-graphics, firmware-brcm80211, firmware-intel-sound, firmware-sof-signed, firmware-mediatek, firmware-libertas, firmware-ti-connectivity, firmware-bnx2, firmware-bnx2x, firmware-intel-graphics, dconf-cli, python3-pyqt6.qtwebengine, libnotify-bin, isenkram-cli, nvidia-detect, pciutils, usbutils, wireless-regdb, wpasupplicant, iw, rfkill, mate-polkit, ffmpeg, python3-aiohttp, python3-qrcode, fonts-montserrat, usbmuxd, libimobiledevice-utils, openssl, systemd-timesyncd
-Filename: updates/shepherdos-desktop_0.5.8_amd64.deb
-Size: 7211344
-MD5sum: d0641038caf57ca77f05846748189df9
-SHA1: 10b6768c36f754a7f7d6e6b7e0dbea36bbea6bd0
-SHA256: 86b13f4329207f6b96edc8b3571b09d82d3b0243cc39b1098e23419941de94e8
-SHA512: 3e23e5f8a0c9a80a93293fe8fce32f084338ac550370cfcbde70d558484b419bf2d886f8ab3b3c2031756972faa25f516e404eb3582bd36478439bef0ce9d481
+Filename: updates/shepherdos-desktop_0.5.11_amd64.deb
+Size: 7231884
+MD5sum: f86d582cff7626c3cb0f0a8a0ea8c228
+SHA1: 2a0f483d88cf4db06e6539ea69cf6551ce848450
+SHA256: 5d654902b8446a8f393877ff9bd64d6e8d33d6480ebf07877fd6570b8bed1fa4
+SHA512: d86f9d7004af6f241610615d303247d5a9244f39d5332a22f32a60e246b0218d5194ba9982431bcbb657d1d276b2c553717d3edc5c9e1e4fde3e2f4e3aff6541
 Homepage: https://shepherdos.shepherdsyncs.com
-Description: ShepherdOS 0.5.8 (Numbers) desktop
+Description: ShepherdOS 0.5.11 (Numbers) desktop
  ShepherdOS apps (ShepherdPresents, ShepherdStream, ShepherdSyncs, Drivers,
  Updates), themes, settings and system setup.
 

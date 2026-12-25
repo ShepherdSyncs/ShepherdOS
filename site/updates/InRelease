@@ -1,31 +1,31 @@
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA512
 
-Date: Fri, 25 Dec 2026 21:11:34 +0000
+Date: Fri, 25 Dec 2026 22:51:27 +0000
 Description: ShepherdOS updates
 Label: ShepherdOS updates
 Origin: ShepherdOS
 Suite: updates
 MD5Sum:
- 6e1b400fdb129eb4a310fa11e2947483             6789 Packages
- 1016a3455267d531ce484de1e07aec14             1668 Packages.gz
- e0f89115f581f77e47db174ca2d039e4             1296 Release
+ 8cb688ac9ef854285b323e5be6406ee4             6792 Packages
+ de52027db4a352f4f9e6fed153c2fed9             1671 Packages.gz
+ 8a495f061385d7fd64b205e47c99fbb9             1296 Release
 SHA1:
- 73b868140a63fb8bf413424cd131da9484a4109f             6789 Packages
- 9109ff0706c4b8831f30a3e94f140f10e55daf2d             1668 Packages.gz
- e82f04bde23c4be4bf7dbf67a820151937cc527e             1296 Release
+ bb0e4a705bc4ed3c8c681c68ad11260c0d4d62e7             6792 Packages
+ f9a34431480cc0dc395a5b5159629808007f2e58             1671 Packages.gz
+ 3227b37b50649f27c1911dc240c11ab95ae2bdec             1296 Release
 SHA256:
- 224bcf3f2d38b4f1d5443451e1dcd218246b006d48622b92ba86e4fedbd18a75             6789 Packages
- 721f591b0b84a08a339dc393c844cfdef412b32223a2c970ef30bdbe837ebabe             1668 Packages.gz
- 499bba160ed80ee4ecd80cc58a57d4e4260b7a2fcd5a74914c9f3ef132bc076c             1296 Release
+ 0bbc39fed2685acbd3a779d476a576c5d64dfd92ba59acc7e401cd3ef5d1cc28             6792 Packages
+ 3a7dfaefc733133fe8b2d47fae5ba3e92467c6cc03ccf49df0999999b3ed557e             1671 Packages.gz
+ 6fd8440b51c5c22d6a89f0d28a2f7bcc3c11e36277aff156ed020a75ee51b980             1296 Release
 SHA512:
- 8716e95484dc604c8de5a037834af1b5b289261948d73f79d670a155ac9d2fd1abfac2e8d62e6465baeb3c0b6510e6fe96b880234387492434c6aa6b0daf5884             6789 Packages
- 3877e199eb8a93fa70a4aaa4b31a365f2a33c9b06b78459112ac7207aec8c6db0072e7c7fc1ef12d24d84df2eb21100aef0794818da52e9128a9703363cd9d9f             1668 Packages.gz
- 72f0f9eb7689e2ef21f161e9220fcf5e52c9d4950521030e2a987a7a30e7463a6cfaf0d71d36d2cb6ad346ea095208a6f3db5c0565848b2b461b6090a0e09404             1296 Release
+ cf1dadb23cd65e14a7cfc779de4feef5b798369c368814213fdd5210ede3e1e2736a9a0b4f45a2af496af1072b809d4f52144352b145963e229a90dfc90883b7             6792 Packages
+ ca15463aedf146f188eb47241e2829fb77893f9000dfdbbb70e4671c3a1de0893f428f2dd70a840caa1fd3f60a440f9a67096672aab50df14a17aa95abf46280             1671 Packages.gz
+ e54b8dec4e7ee348d7f28332af5abe356a12aa3562d83135999903a964eeb277bd9bc1bb6a6dbbfce4c1d0a3fb38bcdda3f981fb5876e0c9b2e34ac7b430a230             1296 Release
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQRybR6s0+UzKeu0X/4+ygKPRPiuCgUCay7cBgAKCRA+ygKPRPiu
-Cu+jAQCLVlEGZQhc25ljKQLdseLI5MAk9H1AJle7FdXerKXtMgD/bOddmKCAecqK
-Hu/RQJyy8k28h3XQr0Dt2xDw3gd04w4=
-=dyt2
+iHUEARYKAB0WIQRybR6s0+UzKeu0X/4+ygKPRPiuCgUCay7zbwAKCRA+ygKPRPiu
+CsxuAQCuQ1b5vFq0fCVQ1ilX1ZsPNqtAFKIVJ4jnAXV3GcPdbAD+OZYqSDra5vzv
+U6SSyS+SfpDMWI5SQB5EB0WxLNM/qA0=
+=6sWg
 -----END PGP SIGNATURE-----
