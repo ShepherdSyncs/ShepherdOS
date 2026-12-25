@@ -61,6 +61,9 @@ QLabel#nextTag { background: #145B66; color: white; border-radius: 4px; padding:
 """
 
 
+SHORT_NAMES = {"New service": "New", "Open…": "Open", "CCLI report": "CCLI", "Settings": "⚙", "Logo": "Logo",
+               "Clear words": "Clear", "Save": "Save", "Black": "Black"}
+
 NAV_KEYS = (Qt.Key.Key_Space, Qt.Key.Key_Right, Qt.Key.Key_Left, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp, Qt.Key.Key_Escape)
 
 
@@ -374,9 +377,9 @@ class Main(QMainWindow):
             if keys: a.setShortcut(QKeySequence(keys))
             if tip: a.setToolTip(tip)
             tb.addAction(a); return a
-        act("New service", "document-new", self.new_service, "Ctrl+N")
-        act("Open…", "document-open", self.open_service, "Ctrl+O")
-        act("Save", "document-save", self.save_service, "Ctrl+S")
+        self.a_new = act("New service", "document-new", self.new_service, "Ctrl+N")
+        self.a_open = act("Open…", "document-open", self.open_service, "Ctrl+O")
+        self.a_save = act("Save", "document-save", self.save_service, "Ctrl+S")
         tb.addSeparator()
         self.a_output = act("Show on screens", "video-display", self.toggle_output, "Ctrl+Return", True,
                             "Open the audience screen and the confidence monitor")
@@ -393,6 +396,7 @@ class Main(QMainWindow):
             self.sync_label = QLabel(""); self.sync_label.setObjectName("hint")
             name = self.account.church_name or "Church"
             ab = QToolButton(); ab.setText(f"{name[:22] + '…' if len(name) > 23 else name}  ▾")
+            self.account_btn = ab
             ab.setIcon(QIcon.fromTheme("avatar-default")); ab.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             ab.setToolTip(f"Signed in as {self.account.user_name}")
             ab.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -846,13 +850,31 @@ class Main(QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        # on laptop screens, show the less-used toolbar buttons as icons only
-        narrow = self.width() < 1500
-        for a in (getattr(self, "a_ccli", None), getattr(self, "a_settings", None), getattr(self, "a_logo", None)):
-            w = self._toolbar.widgetForAction(a) if a is not None and hasattr(self, "_toolbar") else None
-            if w is not None:
-                w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if narrow else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-                w.setToolTip(a.text())
+        # on smaller screens, show toolbar buttons as icons only (names stay as tooltips),
+        # least-used first, so Show on screens and the church menu always fit
+        if not hasattr(self, "_toolbar"):
+            return
+        tiers = [(1500, ("a_ccli", "a_settings", "a_logo")),
+                 (1250, ("a_new", "a_open", "a_save")),
+                 (1100, ("a_black", "a_clear"))]
+        for width, names in tiers:
+            compact = self.width() < width
+            for n in names:
+                a = getattr(self, n, None)
+                w = self._toolbar.widgetForAction(a) if a is not None else None
+                if w is None:
+                    continue
+                full = a.property("full_text") or a.text()
+                a.setProperty("full_text", full)
+                w.setToolTip(full + (f"  ({a.shortcut().toString()})" if not a.shortcut().isEmpty() else ""))
+                if a.icon().isNull():      # no icon to fall back on: use a shorter name instead
+                    a.setText(SHORT_NAMES.get(full, full) if compact else full)
+                else:
+                    w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if compact else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        if hasattr(self, "account_btn"):
+            name = self.account.church_name or "Church"
+            limit = 22 if self.width() >= 1250 else 12
+            self.account_btn.setText(f"{name[:limit] + '…' if len(name) > limit + 1 else name}  ▾")
 
     def _fit_to(self, home, fill, tries=4):
         """Keep this window inside `home`. With fill, make it cover the screen's free area."""
