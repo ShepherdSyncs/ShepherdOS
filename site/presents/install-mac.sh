@@ -4,7 +4,7 @@
 # warning that downloads from the website show while the app isn't notarized by Apple yet.
 #   curl -fsSL https://shepherdos.shepherdsyncs.com/presents/install-mac.sh | bash
 set -euo pipefail
-VERSION="1.0.2"
+VERSION="1.0.3"
 case "$(uname -m)" in
   arm64) FILE=ShepherdPresents-mac-apple-silicon.dmg; KIND="Apple silicon" ;;
   *)     FILE=ShepherdPresents-mac-intel.dmg; KIND="Intel" ;;
