@@ -10,9 +10,9 @@ Get the latest ISO from [Releases](https://github.com/ShepherdSyncs/ShepherdOS/r
 
 | | |
 |---|---|
-| Version | 0.5.4 "Numbers" (early preview) |
-| File | ShepherdOS-0.5.4.iso (2.1 GB) |
-| SHA-256 | [ShepherdOS-0.5.4.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.4/ShepherdOS-0.5.4.iso.sha256) |
+| Version | 0.5.5 "Numbers" (early preview) |
+| File | ShepherdOS-0.5.5.iso (2.1 GB) |
+| SHA-256 | [ShepherdOS-0.5.5.iso.sha256](https://github.com/ShepherdSyncs/ShepherdOS/releases/download/v0.5.5/ShepherdOS-0.5.5.iso.sha256) |
 | Needs | 64-bit PC, 4 GB memory, 20 GB disk |
 
 ## Install on a computer

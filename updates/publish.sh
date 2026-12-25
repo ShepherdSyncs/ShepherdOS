@@ -16,13 +16,13 @@ gpg --list-secret-keys "$KEY" >/dev/null 2>&1 || { echo "The ShepherdOS Updates 
 R="$ROOT/site/updates"; mkdir -p "$R"
 
 # version must go up, or computers won't see it as an update
-if ls "$R"/shepherdos-desktop_*_all.deb >/dev/null 2>&1; then
-  LAST=$(ls "$R"/shepherdos-desktop_*_all.deb | sed 's/.*desktop_\(.*\)_all.deb/\1/' | sort -V | tail -1)
+if ls "$R"/shepherdos-desktop_*.deb >/dev/null 2>&1; then
+  LAST=$(ls "$R"/shepherdos-desktop_*.deb | sed 's/.*desktop_\(.*\)_[a-z0-9]*.deb/\1/' | sort -V | tail -1)
   dpkg --compare-versions "$V" gt "$LAST" || { echo "Version $V must be higher than the last published version, $LAST"; exit 1; }
 fi
 
 "$ROOT/updates/build-deb.sh" "$V" "$R" >/dev/null
-ls "$R"/shepherdos-desktop_*_all.deb | sort -V | head -n -3 | xargs -r rm -f
+ls "$R"/shepherdos-desktop_*.deb | sort -V | head -n -3 | xargs -r rm -f
 
 python3 - "$R/history.json" "$V" "$(cat "$ROOT/CODENAME")" "$NOTES" <<'PY'
 import json, sys, datetime
@@ -45,6 +45,15 @@ cd "$R/.."
 apt-ftparchive packages updates > updates/Packages
 cd "$R"
 gzip -9nkf Packages
+# shepherdos.shepherdsyncs.com/offline-update always downloads the newest update file
+python3 - "$ROOT/site/vercel.json" "$(ls "$R"/shepherdos-desktop_*.deb | sort -V | tail -1 | xargs basename)" <<'PY'
+import json, sys
+path, deb = sys.argv[1:3]
+cfg = json.load(open(path))
+cfg["redirects"] = [r for r in cfg.get("redirects", []) if r.get("source") != "/offline-update"]
+cfg["redirects"].append({"source": "/offline-update", "destination": "/updates/" + deb, "permanent": False})
+json.dump(cfg, open(path, "w"), indent=2)
+PY
 apt-ftparchive -o APT::FTPArchive::Release::Origin=ShepherdOS -o APT::FTPArchive::Release::Label="ShepherdOS updates" \
   -o APT::FTPArchive::Release::Suite=updates -o APT::FTPArchive::Release::Description="ShepherdOS updates" release . > Release.tmp
 mv Release.tmp Release

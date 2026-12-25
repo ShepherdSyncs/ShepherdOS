@@ -67,7 +67,16 @@ fi
 # --- Networking at boot, driver checks, update checks ---
 printf 'auto lo\niface lo inet loopback\n' > /etc/network/interfaces
 systemctl enable shepherdos-radios.service shepherdos-driver-scan.service NetworkManager.service shepherdos-update-check.timer shepherdos-wifi.service shepherdos-wifi-dkms.service >/dev/null 2>&1 || true
-[ -d /run/systemd/system ] && systemctl daemon-reload >/dev/null 2>&1 && systemctl start shepherdos-update-check.timer >/dev/null 2>&1 || true
+if [ -d /run/systemd/system ] && [ "${SHEPHERDOS_IN_BUILD:-0}" != 1 ]; then
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  systemctl start shepherdos-update-check.timer >/dev/null 2>&1 || true
+  # switch on Broadcom Wi-Fi now if this computer needs it (an update installed from a file)
+  systemctl restart shepherdos-wifi.service >/dev/null 2>&1 || true
+  case "$(cat /run/shepherdos/wifi-status 2>/dev/null)" in
+    working) echo "ShepherdOS: Wi-Fi is on. Click the network icon in the top bar to choose a network." ;;
+    needs-approval) echo "ShepherdOS: Wi-Fi is ready. Restart the computer, then press the space bar on the blue screen right away and choose Enroll MOK, Continue, Yes, and type the password shepherd." ;;
+  esac
+fi
 
 # --- Chromium is the default browser ---
 update-alternatives --set x-www-browser /usr/bin/chromium >/dev/null 2>&1 || true

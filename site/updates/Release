@@ -1,21 +1,21 @@
-Date: Wed, 23 Dec 2026 20:09:33 +0000
+Date: Fri, 25 Dec 2026 03:00:22 +0000
 Description: ShepherdOS updates
 Label: ShepherdOS updates
 Origin: ShepherdOS
 Suite: updates
 MD5Sum:
- ab7b2e1cf9a94ca302437449a4b00869             2197 Packages
- 82cd60a035fb3ca9ff15f2425a7c5be2             1175 Packages.gz
- c924ef012f4344f10afe401a2b713021              919 Release
+ 23c76b7e7e4dba7af39fa61d4f1e8dfc             4440 Packages
+ b6c3968c892ed612ab24ae233f6e6df8             1455 Packages.gz
+ db7994592bc248e1c3c626ef915f146e             1296 Release
 SHA1:
- 495f2b8d85873f9619675f18b692c4efdf0e0e55             2197 Packages
- f84dfa3158266c984b71932eca08589343623883             1175 Packages.gz
- 20b9b06124a5904969f631f1f8839675bb873d09              919 Release
+ cfc4f0ae646da0ad186c38b403f6fa5178b737f1             4440 Packages
+ 230263db7849babc92e80071c020a5c1b8f9a07d             1455 Packages.gz
+ 37f70bea652698aff5ec54603d4ed047f63103c6             1296 Release
 SHA256:
- 9a7988f2d472ab6c70a45aa19926a5e7f3bd00ec1149013654c529effb076ca0             2197 Packages
- d00f363212232e8c4262fe326ab5413e66748e471e08ef4741153f071dbc48c4             1175 Packages.gz
- 86e80ef44022158e058e86ed1f5d597020776251bdb138b2801f0aede30b89a6              919 Release
+ cde7e4e77f9394b1ee42db92a5d5d4a54fa85fc9533702e1410d2adb16db7751             4440 Packages
+ 974aef167fd263700d5abc389dfed50adac7bfa546bcdfa69427f3c0f69c5b64             1455 Packages.gz
+ f6e40cccced9cacc231642cc3c2a157fdb582d577b49a1a0fd5fd01316566b1f             1296 Release
 SHA512:
- 8f3ee46c939f82327198458bf24880fde550ccaeed92058d4f5aaf0f4ee7bcc430b46a48c9b966d48cc4844ec6947cbb593c57b1d4c9f7310031fb606639135b             2197 Packages
- f20202e647fa1dca1e944b81c0c50f08abc37adfe46f58004e757fcadf30a4eac977c0e52c70e6f522d5813d138dce08843a74fd43c4fde8a4e70dc9e1ef86f7             1175 Packages.gz
- e9244ccfffb796608fb580518e26177b74b53b46b6e30fc266f95a02736171428574894259bd9b8cd5f516f46ab8af182d282507f05ac3c1d07b8b57fa460c25              919 Release
+ c77a88b365ca658a535488777c75cc720b76be77beb72f7ccaf65be75ce03e29a8b2825d2d79e19a8576caf9779a15aecc7c04dade885a67e384f294a79b4135             4440 Packages
+ c40896acd0fc0bb6aff0e6c9f992ecd70b4737635f8a2f8ff4aa1a860a621338b66f5a8a095010e27989bb01448ebfc9cee4fc21c8e6af900cce7e0ef3e36c65             1455 Packages.gz
+ b9baddac843656f5f508e96f0051bbc65e0a8ff0742ec8946ab9c3101b1ecc1cb6fd43b29743f879d7cc2185d64ab3cae2ffe8d0a97fd48b0ea58a983ae0f675             1296 Release

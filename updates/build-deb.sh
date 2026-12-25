@@ -19,6 +19,16 @@ mv "$P/etc" "$P/usr/share/shepherdos/defaults/etc"
 rm -rf "$P/usr/share/shepherdos/defaults/etc/calamares"     # installer-only
 rm -f "$P/usr/share/shepherdos/defaults/etc/xdg/autostart/shepherdos-live-nolock.desktop"
 find "$P" -name __pycache__ -prune -exec rm -rf {} +
+# Broadcom wl driver for the kernels ShepherdOS has shipped (built by the ISO's
+# 8900-broadcom-wl hook), so computers without internet get Wi-Fi from an update file
+if [ -d "$ROOT/updates/wl" ]; then
+  for k in "$ROOT"/updates/wl/*/; do
+    kv=$(basename "$k"); mkdir -p "$P/usr/lib/shepherdos/wl/$kv"
+    xz -dc "$k/wl.ko.xz" > "$P/usr/lib/shepherdos/wl/$kv/wl.ko"
+    cp "$k/depends" "$k/LICENSE" "$P/usr/lib/shepherdos/wl/$kv/" 2>/dev/null || true
+  done
+  install -m 755 "$ROOT/updates/wl/sign-file" "$P/usr/lib/shepherdos/sign-file"
+fi
 echo "$V" > "$P/usr/share/shepherdos/version"
 echo "$C" > "$P/usr/share/shepherdos/codename"
 
@@ -32,7 +42,7 @@ SIZE=$(du -sk "$P" | cut -f1)
 cat > "$P/DEBIAN/control" <<CTL
 Package: shepherdos-desktop
 Version: $V
-Architecture: all
+Architecture: amd64
 Maintainer: ShepherdSyncs <updates@shepherdsyncs.com>
 Installed-Size: $SIZE
 Depends: python3, python3-pyqt6, libnotify-bin, policykit-1 | pkexec, apt
@@ -65,7 +75,7 @@ fi
 exit 0
 PI
 chmod 755 "$P/DEBIAN/postinst"
-DEB="$OUT/shepherdos-desktop_${V}_all.deb"
+DEB="$OUT/shepherdos-desktop_${V}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$P" "$DEB" >/dev/null
 rm -rf "$W"
 echo "$DEB"
