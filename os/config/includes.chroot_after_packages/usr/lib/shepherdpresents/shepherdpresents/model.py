@@ -5,10 +5,20 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import uuid
 
 SYSTEM_DATA = os.environ.get("SP_SYSTEM_DATA", "/usr/share/shepherdpresents")
-USER_DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "ShepherdPresents")
+if os.name == "nt":
+    USER_DATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "ShepherdPresents")
+elif sys.platform == "darwin":
+    USER_DATA = os.path.expanduser("~/Library/Application Support/ShepherdPresents")
+else:
+    USER_DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "ShepherdPresents")
+
+# Set by the app when someone is signed in to a church: the cloud.Store for that church.
+# Songs and services are then kept in the church's account instead of only on this computer.
+CLOUD = None
 VIDEO_EXT = (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 
@@ -73,15 +83,34 @@ class Song:
         self.ccli = str(data.get("ccli", "") or "")
         self.sections = [dict(s) for s in data.get("sections", [])]
         self.order = list(data.get("order") or [s["label"] for s in self.sections])
+        self.source = data.get("source", "")      # built-in song this church copy came from
+        self.base = data.get("base")              # cloud version this copy is based on
         self.path = path
         self.builtin = bool(path and path.startswith(SYSTEM_DATA))
 
     def to_dict(self):
         return {"id": self.id, "title": self.title, "author": self.author, "year": self.year,
-                "copyright": self.copyright, "ccli": self.ccli, "sections": self.sections, "order": self.order}
+                "copyright": self.copyright, "ccli": self.ccli, "sections": self.sections, "order": self.order,
+                "source": self.source, "base": self.base}
+
+    @property
+    def cloud(self):
+        return bool(CLOUD and self.path and os.path.dirname(os.path.abspath(self.path)) == os.path.abspath(CLOUD.songs_dir))
 
     def save(self):
         ensure_dirs()
+        if CLOUD is not None:
+            from .cloud import song_cloud_id
+            if not self.cloud:
+                if self.builtin and not self.source:
+                    self.source = self.id
+                self.id = song_cloud_id(os.path.basename(CLOUD.dir), self.id)
+                self.path = CLOUD.song_path(self.id)
+                self.builtin = False
+            with open(self.path, "w", encoding="utf-8") as f:
+                json.dump(self.to_dict(), f, indent=1, ensure_ascii=False)
+            CLOUD.mark("song", self.id)
+            return
         if not self.path or self.builtin:
             self.path = os.path.join(USER_DATA, "songs", slugify(self.title) + "-" + self.id[-6:] + ".json")
             self.builtin = False
@@ -193,7 +222,8 @@ class SongLibrary:
 
     def reload(self):
         self.songs = {}
-        for base in (os.path.join(SYSTEM_DATA, "songs"), os.path.join(USER_DATA, "songs")):
+        user_dir = CLOUD.songs_dir if CLOUD is not None else os.path.join(USER_DATA, "songs")
+        for base in (os.path.join(SYSTEM_DATA, "songs"), user_dir):
             if not os.path.isdir(base):
                 continue
             for fn in sorted(os.listdir(base)):
@@ -205,6 +235,22 @@ class SongLibrary:
                         self.songs[s.id] = s   # user copies override built-in ones with the same id
                     except (OSError, ValueError, KeyError):
                         pass
+        # a church's own copy of a built-in song replaces it in the list
+        copied = {s.source for s in self.songs.values() if s.source and not s.builtin}
+        self.hidden = {sid: self.songs[sid] for sid in copied if sid in self.songs and self.songs[sid].builtin}
+        for sid in self.hidden:
+            del self.songs[sid]
+
+    def get(self, sid):
+        """A song by id, following a built-in song to the church's copy of it."""
+        if sid in self.songs:
+            return self.songs[sid]
+        if CLOUD is not None:
+            from .cloud import song_cloud_id
+            cid = song_cloud_id(os.path.basename(CLOUD.dir), sid)
+            if cid in self.songs:
+                return self.songs[cid]
+        return getattr(self, "hidden", {}).get(sid)
 
     def sorted(self, query=""):
         q = query.lower().strip()
@@ -216,6 +262,8 @@ class SongLibrary:
     def delete(self, song):
         if song.path and not song.builtin and os.path.exists(song.path):
             os.remove(song.path)
+            if song.cloud:
+                CLOUD.mark_deleted("song", song.id)
         self.reload()
 
 
@@ -368,7 +416,7 @@ class ServiceItem:
 
     def title(self, ctx):
         if self.kind == "song":
-            s = ctx.songs.songs.get(self.data.get("song_id"))
+            s = ctx.songs.get(self.data.get("song_id"))
             return s.title if s else "Missing song"
         if self.kind == "scripture":
             return f"{self.data.get('display', self.data.get('ref'))} ({self.data.get('tr')})"
@@ -385,7 +433,7 @@ class ServiceItem:
     def slides(self, ctx):
         bg = self.data.get("background") or None
         if self.kind == "song":
-            s = ctx.songs.songs.get(self.data.get("song_id"))
+            s = ctx.songs.get(self.data.get("song_id"))
             slides = s.slides(ctx.settings) if s else [{"kind": "blank", "label": "Song not found", "text": "", "footer": ""}]
         elif self.kind == "scripture":
             try:
@@ -414,13 +462,37 @@ class Service:
         self.date = dt.date.today().isoformat()
         self.items = []
         self.path = None
+        self.id = str(uuid.uuid4()) if CLOUD is not None else None
+        self.base = None
 
     def to_dict(self):
-        return {"format": "shepherdpresents-service/1", "name": self.name, "date": self.date,
-                "items": [i.to_dict() for i in self.items]}
+        d = {"format": "shepherdpresents-service/1", "name": self.name, "date": self.date,
+             "items": [i.to_dict() for i in self.items]}
+        if self.id:
+            d["id"], d["base"] = self.id, self.base
+        return d
+
+    @property
+    def cloud(self):
+        return bool(CLOUD is not None and self.id)
 
     def save(self, path=None):
         ensure_dirs()
+        if self.cloud and path is None:
+            if not self.items and not os.path.exists(CLOUD.service_path(self.id)):
+                return CLOUD.service_path(self.id)     # don't create empty services in the church's account
+            self.path = CLOUD.service_path(self.id)
+            data = json.dumps(self.to_dict(), indent=1, ensure_ascii=False)
+            try:
+                with open(self.path, encoding="utf-8") as f:
+                    if f.read() == data:
+                        return self.path               # nothing changed
+            except OSError:
+                pass
+            with open(self.path, "w", encoding="utf-8") as f:
+                f.write(data)
+            CLOUD.mark("service", self.id)
+            return self.path
         self.path = path or self.path or os.path.join(USER_DATA, "services", f"{self.date} {slugify(self.name)}.spservice")
         with open(self.path, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=1, ensure_ascii=False)
@@ -434,6 +506,7 @@ class Service:
         s.name, s.date = d.get("name", s.name), d.get("date", s.date)
         s.items = [ServiceItem.from_dict(x) for x in d.get("items", [])]
         s.path = path
+        s.id, s.base = d.get("id"), d.get("base")
         return s
 
 
@@ -493,6 +566,7 @@ def list_media(folder):
 class Context:
     def __init__(self):
         ensure_dirs()
+        self.cloud = CLOUD
         self.settings = Settings()
         self.songs = SongLibrary()
         self.bible = Bible()

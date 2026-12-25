@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShepherdPresents for Windows and Mac — worship slides that sync</title>
+<meta name="description" content="ShepherdPresents puts lyrics, Bible verses and announcements on your projector and stage screens. Sign in with your church's ShepherdSyncs account and everything syncs to every computer. Windows, Mac and ShepherdOS.">
+<meta name="theme-color" content="#071920">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#071920; --deep:#0B2A33; --line:#12404b; --teal:#1F7A8C; --teal-bright:#2FA4B5; --glow:#38C6D7;
+  --gold:#D4A843; --mist:#D1D5D9; --muted:#9DA7AC;
+  --display:"Montserrat","Inter",system-ui,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font:400 17px/1.6 var(--body);color:var(--mist);background:var(--night);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;letter-spacing:-.02em;color:#fff}
+p{margin:0}
+.top{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid var(--line)}
+.top a{display:flex;align-items:center;gap:9px;text-decoration:none;font:700 1.02rem var(--display)}
+.top img{width:26px;height:26px}
+.top .back{margin-left:auto;font:500 .92rem var(--body);color:var(--muted)}
+.hero{padding-top:84px;padding-bottom:56px}
+.hero h1{font-size:clamp(2.3rem,5vw,3.6rem);max-width:17ch}
+.hero .lede{margin-top:20px;max-width:56ch;color:var(--muted);font-size:1.1rem}
+.downloads{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:40px}
+.dl{background:var(--deep);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.dl h3{font-size:1.1rem}
+.dl p{color:var(--muted);font-size:.93rem;flex:1}
+.btn{display:inline-flex;justify-content:center;align-items:center;font:600 .98rem var(--body);text-decoration:none;border-radius:999px;padding:12px 20px;
+  background:linear-gradient(135deg,var(--teal),var(--teal-bright));color:#fff}
+.dl .btn{width:100%}
+.btn.quiet{background:transparent;border:1px solid #1d4f5a}
+.band{padding:64px 0;border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:36px}
+.cols h3{margin-bottom:8px;font-size:1.15rem}
+.cols p{color:var(--muted)}
+.price{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:28px}
+.price div{border:1px solid var(--line);border-radius:16px;padding:22px}
+.price strong{display:block;font:700 1.8rem var(--display);color:#fff;margin:6px 0}
+.price .gold{border-color:var(--gold)}
+.price span{color:var(--muted);font-size:.93rem}
+h2{font-size:clamp(1.7rem,3.4vw,2.4rem)}
+ol{margin:18px 0 0;padding-left:22px;color:var(--muted)}
+ol li{margin:8px 0}
+ol b{color:var(--mist)}
+details{border-top:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;color:#fff;font-weight:600}
+details p{margin-top:10px;color:var(--muted)}
+footer{padding:36px 0;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a href="/"><img src="/img/shepherdos-logo.svg" alt="">ShepherdPresents</a>
+  <a class="back" href="/">ShepherdOS</a>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <h1>Worship slides your whole team shares.</h1>
+    <p class="lede">ShepherdPresents puts lyrics, Bible verses, videos and announcements on your projector and stage screens. Sign in with your church’s ShepherdSyncs account, and your songs, services and media are the same on every computer your team uses. Plan on the ShepherdSyncs website, run it on Sunday.</p>
+    <div class="downloads" id="download">
+      <div class="dl">
+        <h3>Windows</h3>
+        <p>Windows 10 or 11, 64-bit.</p>
+        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.0/ShepherdPresents-Setup.exe" data-asset="ShepherdPresents-Setup.exe">Download</a>
+      </div>
+      <div class="dl">
+        <h3>Mac with Apple silicon</h3>
+        <p>M1, M2, M3, M4 and newer. In the Apple menu → About This Mac, look for “Chip: Apple”.</p>
+        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.0/ShepherdPresents-mac-apple-silicon.dmg" data-asset="ShepherdPresents-mac-apple-silicon.dmg">Download</a>
+      </div>
+      <div class="dl">
+        <h3>Mac with Intel</h3>
+        <p>Macs that say “Processor: Intel” in About This Mac.</p>
+        <a class="btn quiet" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.0/ShepherdPresents-mac-intel.dmg" data-asset="ShepherdPresents-mac-intel.dmg">Download</a>
+      </div>
+      <div class="dl">
+        <h3>ShepherdOS</h3>
+        <p>Already built in. Open ShepherdPresents from the dock.</p>
+        <a class="btn quiet" href="/#download">Get ShepherdOS</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Included in Growth. $300 a year on any other plan.</h2>
+      <div class="price">
+        <div><span>Every church</span><strong>30 days free</strong><span>The trial starts the first time someone at your church signs in.</span></div>
+        <div class="gold"><span>ShepherdSyncs Growth</span><strong>Included</strong><span>Every computer, everyone on your team.</span></div>
+        <div><span>Free or Basic plan, or ShepherdPresents on its own</span><strong>$300/year</strong><span>A church admin adds it on the Plans page in ShepherdSyncs.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap cols">
+      <div><h3>Everyone signs in as themselves</h3><p>Pastors, staff and volunteers each use their own ShepherdSyncs account under your church. Church admins decide who can run slides and can sign out any computer from the website.</p></div>
+      <div><h3>Change it anywhere</h3><p>Fix a lyric on your phone in ShepherdSyncs, reorder the songs at home, upload a new background, and it’s on the sanctuary computer within seconds.</p></div>
+      <div><h3>Keeps working if the internet drops</h3><p>Everything is saved on each computer too, so the service goes on. Changes sync again when the connection comes back.</p></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Getting started</h2>
+      <ol>
+        <li><b>Install it</b> from the buttons above, or open it from the dock in ShepherdOS.</li>
+        <li><b>Click Open sign-in page.</b> Sign in to ShepherdSyncs and check that the code matches the one on the computer.</li>
+        <li><b>Your songs and services appear.</b> Connect the projector and a stage monitor and click Show on screens.</li>
+      </ol>
+      <div style="margin-top:28px">
+        <details><summary>Windows says “Windows protected your PC”.</summary><p>Click More info, then Run anyway. This shows for new apps from smaller publishers.</p></details>
+        <details><summary>My Mac says it can’t check the app for malicious software.</summary><p>Open the disk image, drag ShepherdPresents to Applications, then right-click (or Control-click) ShepherdPresents in Applications and choose Open, and Open again. On newer versions of macOS, if there’s no Open button, go to System Settings → Privacy &amp; Security and click Open Anyway next to ShepherdPresents. You only do this once.</p></details>
+        <details><summary>We don’t have a ShepherdSyncs account yet.</summary><p><a href="https://shepherdsyncs.com/signup">Create a free church account</a>, then sign in to ShepherdPresents. Your 30-day trial starts then.</p></details>
+        <details><summary>A volunteer can’t sign in.</summary><p>Church admins and staff can sign in right away. For anyone else, a church admin opens Settings → Users in ShepherdSyncs and gives them the ShepherdPresents permission.</p></details>
+        <details><summary>Where can I get help?</summary><p>Email <a href="mailto:info@shepherdsyncs.com">info@shepherdsyncs.com</a>.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">ShepherdPresents is made by <a href="https://shepherdsyncs.com">ShepherdSyncs</a>. © 2026 ShepherdSyncs.</div></footer>
+</body>
+</html>
