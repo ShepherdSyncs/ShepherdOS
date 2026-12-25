@@ -1,0 +1,131 @@
+# Full test of ShepherdPresents on real Windows and Mac machines (run manually).
+#  1. Builds the app exactly like the release, plus a self-test build that drives the real app.
+#  2. Sign-in window test (no account): a code must come back from ShepherdSyncs.
+#  3. Full test with a test church account: sync, slides, projector/stage output, Bible, video
+#     backgrounds, stage messages, uploading songs and media; Windows and Mac also sync with each other.
+#  4. Installs the published release (installer / disk image) and opens it.
+# Screenshots and results are attached to the run.
+name: Test ShepherdPresents on Windows and Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag to install, e.g. presents-1.0.0"
+        default: presents-1.0.0
+
+permissions:
+  contents: read
+
+env:
+  SP_SRC: os/config/includes.chroot_after_packages/usr/lib/shepherdpresents
+  SP_DATA: os/config/includes.chroot_after_packages/usr/share/shepherdpresents
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            key: win
+            dmg: ""
+          - os: macos-15-intel
+            key: mac
+            dmg: ShepherdPresents-mac-intel.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build tools and fonts
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "PyQt6>=6.7" certifi pyinstaller pillow
+          mkdir -p build/fonts
+          curl -fsSL -o inter.zip https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip
+          python -c "import zipfile; z=zipfile.ZipFile('inter.zip'); [z.extract(n, 'interzip') for n in z.namelist() if n.endswith(('Inter-Regular.ttf','Inter-Medium.ttf','Inter-SemiBold.ttf','Inter-Bold.ttf'))]"
+          find interzip -name "*.ttf" -exec cp {} build/fonts/ \;
+          cp packaging/presents/shepherdpresents.png build/
+      - name: Build self-test app
+        shell: bash
+        run: |
+          SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
+          pyinstaller --noconfirm --windowed --name SPTest --paths "$SP_SRC" \
+            --collect-submodules shepherdpresents --collect-data certifi \
+            --add-data "$SP_DATA${SEP}data" --add-data "build/fonts${SEP}fonts" \
+            --add-data "build/shepherdpresents.png${SEP}." packaging/presents/sp_selftest.py
+      - name: Sign-in window test
+        shell: bash
+        run: |
+          mkdir -p out/signin home-signin
+          export SP_TEST_MODE=signin SP_TEST_OUT="$PWD/out/signin"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export APPDATA="$PWD/home-signin"; ./dist/SPTest/SPTest.exe || true
+          else
+            HOME="$PWD/home-signin" ./dist/SPTest.app/Contents/MacOS/SPTest || true
+          fi
+          cat out/signin/results.json
+      - name: Full test (sign in with a code, then run a service)
+        shell: bash
+        run: |
+          mkdir -p out/full home-full
+          export SP_TEST_MODE=full SP_TEST_OUT="$PWD/out/full"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export APPDATA="$PWD/home-full"
+            ./dist/SPTest/SPTest.exe & PID=$!
+          else
+            HOME="$PWD/home-full" ./dist/SPTest.app/Contents/MacOS/SPTest & PID=$!
+          fi
+          shown=0
+          for i in $(seq 1 1500); do
+            if [ $shown = 0 ] && [ -f out/full/code.txt ]; then echo "SIGN-IN CODE ${{ matrix.key }}: $(cat out/full/code.txt)"; shown=1; fi
+            if [ $i = 120 ]; then
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                powershell -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \$i=New-Object System.Drawing.Bitmap \$b.Width,\$b.Height; [System.Drawing.Graphics]::FromImage(\$i).CopyFromScreen(\$b.Location,[System.Drawing.Point]::Empty,\$b.Size); \$i.Save('out/full/screen-during-test.png')" || true
+              else
+                screencapture -x out/full/screen-during-test.png || true
+              fi
+            fi
+            kill -0 $PID 2>/dev/null || break
+            sleep 2
+          done
+          cat out/full/results.json || echo "no results"
+      - name: Install the published release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/release
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p ShepherdPresents-Setup.exe
+            ./ShepherdPresents-Setup.exe //VERYSILENT //SUPPRESSMSGBOXES //NORESTART //CURRENTUSER
+            sleep 20
+            EXE="$LOCALAPPDATA/Programs/ShepherdPresents/ShepherdPresents.exe"; [ -f "$EXE" ] || EXE="C:/Program Files/ShepherdPresents/ShepherdPresents.exe"
+            ls -la "$(dirname "$EXE")" | head; echo "installed: $EXE"
+            export APPDATA="$PWD/home-release"; mkdir -p "$APPDATA"
+            "$EXE" & sleep 25
+            powershell -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \$i=New-Object System.Drawing.Bitmap \$b.Width,\$b.Height; [System.Drawing.Graphics]::FromImage(\$i).CopyFromScreen(\$b.Location,[System.Drawing.Point]::Empty,\$b.Size); \$i.Save('out/release/installed-app.png')"
+            tasklist | grep -i shepherd || echo "NOT RUNNING"
+            taskkill //IM ShepherdPresents.exe //F || true
+            "$(dirname "$EXE")/unins000.exe" //VERYSILENT //SUPPRESSMSGBOXES || true
+            sleep 10; [ -f "$EXE" ] && echo "uninstall left the app" || echo "uninstalled"
+          else
+            gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p "${{ matrix.dmg }}"
+            hdiutil attach "${{ matrix.dmg }}" -nobrowse -mountpoint /Volumes/SP
+            ls /Volumes/SP; cp -R /Volumes/SP/ShepherdPresents.app /Applications/; hdiutil detach /Volumes/SP
+            codesign --verify --deep --verbose=1 /Applications/ShepherdPresents.app || true
+            spctl --assess -vv /Applications/ShepherdPresents.app || echo "Gatekeeper: not notarized (expected)"
+            HOME="$PWD/home-release" /Applications/ShepherdPresents.app/Contents/MacOS/ShepherdPresents & sleep 25
+            screencapture -x out/release/installed-app.png || true
+            pgrep -fl ShepherdPresents || echo "NOT RUNNING"
+            pkill -f ShepherdPresents.app || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.key }}
+          path: out
