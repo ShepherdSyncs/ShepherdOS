@@ -1,0 +1,14 @@
+[Unit]
+Description=Install the Broadcom Wi-Fi driver for future kernels
+After=network-online.target shepherdos-wifi.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/shepherdos/wl-needed
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/shepherdos/wifi-dkms
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

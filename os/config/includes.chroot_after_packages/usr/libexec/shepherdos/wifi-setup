@@ -1,0 +1,94 @@
+#!/bin/sh
+# ShepherdOS: switch on Broadcom Wi-Fi at startup (runs before NetworkManager).
+#
+# Some Broadcom cards only work with Broadcom's "wl" driver. ShepherdOS ships wl
+# prebuilt for its kernel (/usr/lib/shepherdos/wl/<kernel>/wl.ko).
+#  - Secure Boot off: load it. Wi-Fi works right away, even from the USB stick.
+#  - Secure Boot on, installed: sign it with this computer's own key and ask the
+#    PC to approve that key once (blue screen at the next restart).
+#  - Secure Boot on, USB stick: the key can't be kept between restarts, so explain
+#    that Wi-Fi turns on after installing.
+# Once online, wifi-dkms installs Debian's broadcom-sta-dkms so future kernels
+# get the driver too, signed with the same key.
+STATE=/var/lib/shepherdos; RUN=/run/shepherdos
+mkdir -p "$RUN"
+status() { echo "$1" > "$RUN/wifi-status"; echo "wifi-setup: $1"; }
+
+# PCI device IDs of Broadcom cards that need wl here (no open driver, or the open
+# driver needs firmware Debian can't include)
+WL_IDS="4311 4312 4315 4328 4329 432a 432b 432c 432d 4331 4359 4365 43a0 43b1"
+FOUND=""
+for d in /sys/bus/pci/devices/*; do
+  [ "$(cat "$d/vendor" 2>/dev/null)" = 0x14e4 ] || continue
+  id=$(sed 's/^0x//' "$d/device" 2>/dev/null)
+  case " $WL_IDS " in *" $id "*) FOUND="$FOUND $d";; esac
+done
+[ -n "$FOUND" ] || { rm -f "$RUN/wifi-status"; exit 0; }
+
+# already working (e.g. DKMS driver loaded by udev)?
+for d in $FOUND; do
+  if find "$d" -maxdepth 4 -name ieee80211 2>/dev/null | grep -q .; then status working; exit 0; fi
+done
+
+LIVE=0; [ -d /run/live/medium ] && LIVE=1
+[ "$LIVE" = 1 ] || { mkdir -p "$STATE"; touch "$STATE/wl-needed"; }
+KVER=$(uname -r)
+SB=0
+f=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+[ -r "$f" ] && [ "$(od -An -t u1 -j4 -N1 "$f" | tr -d ' ')" = 1 ] && SB=1
+
+load() {  # $1 = module file, or "dkms" for the installed Debian package
+  modprobe -r b43 b43legacy bcma ssb brcmsmac brcmutil 2>/dev/null
+  modprobe lib80211 2>/dev/null; modprobe cfg80211 2>/dev/null
+  if [ "$1" = dkms ]; then modprobe wl; else insmod "$1"; fi
+}
+
+# 1. Debian's DKMS driver for this kernel (installed once online)
+if modinfo -n wl >/dev/null 2>&1; then
+  load dkms && { status working; exit 0; }
+fi
+
+BUNDLED=/usr/lib/shepherdos/wl/$KVER/wl.ko
+if [ ! -f "$BUNDLED" ]; then
+  status no-driver   # newer kernel than the bundled driver: wifi-dkms installs it when online
+  exit 0
+fi
+
+# 2. Secure Boot off: the bundled driver loads as it is
+if [ "$SB" = 0 ]; then
+  load "$BUNDLED" && status working || status failed
+  exit 0
+fi
+
+# 3. Secure Boot on, running from the USB stick
+if [ "$LIVE" = 1 ]; then
+  status secureboot-live
+  exit 0
+fi
+
+# 4. Secure Boot on, installed: sign with this computer's key (the same key DKMS uses)
+KEY=/var/lib/dkms/mok.key; PUB=/var/lib/dkms/mok.pub
+if [ ! -f "$KEY" ] || [ ! -f "$PUB" ]; then
+  mkdir -p /var/lib/dkms; chmod 700 /var/lib/dkms
+  openssl req -new -x509 -nodes -days 36500 -subj "/CN=ShepherdOS driver signing key ($(hostname))/" \
+    -newkey rsa:2048 -keyout "$KEY" -outform DER -out "$PUB" >/dev/null 2>&1 || { status failed; exit 0; }
+  chmod 600 "$KEY"
+fi
+SIGNED=$STATE/wl/$KVER/wl.ko
+if [ ! -f "$SIGNED" ] || [ "$BUNDLED" -nt "$SIGNED" ]; then
+  mkdir -p "$(dirname "$SIGNED")"
+  cp "$BUNDLED" "$SIGNED.tmp" && /usr/lib/shepherdos/sign-file sha256 "$KEY" "$PUB" "$SIGNED.tmp" && mv "$SIGNED.tmp" "$SIGNED" \
+    || { status failed; exit 0; }
+fi
+if mokutil --test-key "$PUB" 2>&1 | grep -q "already enrolled"; then
+  rm -f "$STATE/mok-pending"
+  load "$SIGNED" && status working || status failed
+  exit 0
+fi
+# ask the PC to approve the key at the next restart (asked again every startup until done)
+if ! mokutil --list-new 2>/dev/null | grep -q .; then
+  H=$(mktemp); mokutil --generate-hash=shepherd > "$H" && mokutil --import "$PUB" --hash-file "$H"; rm -f "$H"
+fi
+touch "$STATE/mok-pending"
+status needs-approval
+exit 0

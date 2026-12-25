@@ -108,3 +108,9 @@ grub-efi-amd64-signed
 grub-efi-amd64-bin
 mokutil
 efibootmgr
+
+# Getting online without Ethernet: iPhone USB tethering (Android works already),
+# and openssl for each computer's own Wi-Fi driver signing key
+usbmuxd
+libimobiledevice-utils
+openssl

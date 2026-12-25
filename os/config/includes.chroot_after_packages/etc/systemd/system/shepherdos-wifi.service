@@ -1,0 +1,13 @@
+[Unit]
+Description=Switch on Broadcom Wi-Fi
+After=systemd-udev-trigger.service systemd-modules-load.service
+Before=NetworkManager.service network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/shepherdos/wifi-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

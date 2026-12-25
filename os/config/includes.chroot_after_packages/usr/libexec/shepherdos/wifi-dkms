@@ -1,0 +1,11 @@
+#!/bin/sh
+# Once a computer with a Broadcom wl card is online, install Debian's
+# broadcom-sta-dkms so every future kernel gets the Wi-Fi driver, signed with
+# this computer's key (/var/lib/dkms/mok.key, already approved by wifi-setup).
+[ -f /var/lib/shepherdos/wl-needed ] || exit 0
+[ -d /run/live/medium ] && exit 0
+dpkg-query -W -f='${Status}' broadcom-sta-dkms 2>/dev/null | grep -q "install ok installed" && exit 0
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q -o DPkg::Lock::Timeout=300 >/dev/null 2>&1
+apt-get install -y -q -o DPkg::Lock::Timeout=300 "linux-headers-$(uname -r)" linux-headers-amd64 broadcom-sta-dkms \
+  || apt-get install -y -q -o DPkg::Lock::Timeout=300 linux-headers-amd64 broadcom-sta-dkms

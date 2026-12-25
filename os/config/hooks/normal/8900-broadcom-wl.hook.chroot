@@ -1,0 +1,53 @@
+#!/bin/sh
+# Builds Broadcom's "wl" Wi-Fi driver for the ISO's kernel, so laptops with
+# Broadcom cards that have no open driver (BCM43142, BCM4352, BCM4360, ...) get
+# Wi-Fi from the first boot. /usr/libexec/shepherdos/wifi-setup loads it.
+# Debian may not ship wl prebuilt; we build it here from Debian's own
+# broadcom-sta-dkms source, keep only the module, and remove the build tools.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+KVER=$(ls /lib/modules | sort -V | tail -n1)
+OUT=/usr/lib/shepherdos/wl/$KVER
+echo "I: building Broadcom wl for $KVER"
+
+BEFORE=$(mktemp); dpkg-query -W -f='${Package}\n' | sort > "$BEFORE"
+apt-get install -y -q --no-install-recommends "linux-headers-$KVER" dkms broadcom-sta-dkms
+
+# keep DKMS from signing with a throwaway key; each computer signs with its own key
+dkms build -m broadcom-sta -v "$(dpkg-query -W -f='${Version}' broadcom-sta-dkms | cut -d- -f1)" -k "$KVER" >/dev/null 2>&1 || true
+KO=$(find /var/lib/dkms/broadcom-sta /lib/modules/"$KVER" -name 'wl.ko*' 2>/dev/null | head -n1)
+[ -n "$KO" ] || { echo "E: wl.ko was not built"; exit 1; }
+mkdir -p "$OUT"
+case "$KO" in
+  *.xz)  xz -dc "$KO" > "$OUT/wl.ko" ;;
+  *.zst) zstd -dcq "$KO" > "$OUT/wl.ko" ;;
+  *)     cp "$KO" "$OUT/wl.ko" ;;
+esac
+# strip any signature DKMS appended
+python3 - "$OUT/wl.ko" <<'PY'
+import struct, sys
+p = sys.argv[1]; d = open(p, "rb").read()
+magic = b"~Module signature appended~\n"
+if d.endswith(magic):
+    sig_len = struct.unpack(">I", d[-len(magic) - 4:-len(magic)])[0]
+    d = d[:-len(magic) - 12 - sig_len]
+    open(p, "wb").write(d)
+    print("I: removed build signature from wl.ko")
+PY
+strip --strip-debug "$OUT/wl.ko" 2>/dev/null || true
+modinfo -F depends "$OUT/wl.ko" | tr ',' ' ' > "$OUT/depends"
+modinfo -F alias "$OUT/wl.ko" > "$OUT/aliases" || true
+cp /usr/share/common-licenses/GPL-2 "$OUT/" 2>/dev/null || true
+cp /usr/share/doc/broadcom-sta-dkms/copyright "$OUT/LICENSE" 2>/dev/null || true
+
+# sign-file, so each installed computer can sign wl with its own Secure Boot key
+SF=$(ls /usr/lib/linux-kbuild-*/scripts/sign-file 2>/dev/null | head -n1)
+[ -n "$SF" ] && cp "$SF" /usr/lib/shepherdos/sign-file
+
+# remove everything this step installed (compilers, headers, dkms)
+AFTER=$(mktemp); dpkg-query -W -f='${Package}\n' | sort > "$AFTER"
+NEW=$(comm -13 "$BEFORE" "$AFTER" | tr '\n' ' ')
+[ -n "$NEW" ] && apt-get purge -y -q $NEW >/dev/null
+rm -rf /var/lib/dkms /etc/dkms/*.key 2>/dev/null || true
+rm -f "$BEFORE" "$AFTER"
+ls -la "$OUT" /usr/lib/shepherdos/sign-file

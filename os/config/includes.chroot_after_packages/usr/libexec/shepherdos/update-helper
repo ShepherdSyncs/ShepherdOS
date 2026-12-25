@@ -115,6 +115,9 @@ def install():
     if not before:
         out("DONE", "ok", 0)
         return 0
+    if os.path.exists("/var/lib/shepherdos/wl-needed"):
+        # Broadcom Wi-Fi: make sure new kernels get the driver too
+        subprocess.run(["/usr/libexec/shepherdos/wifi-dkms"], env=ENV, capture_output=True)
     kernel_before = sorted(os.listdir("/boot")) if os.path.isdir("/boot") else []
     rfd, wfd = os.pipe()
     cmd = ["apt-get", "-y", "-q", "-o", f"APT::Status-Fd={wfd}", "full-upgrade"] + APT_OPTS

@@ -1,0 +1,63 @@
+#!/usr/bin/python3
+"""After login: explains the Wi-Fi state when a Broadcom card needs attention."""
+import os
+import subprocess
+import sys
+import time
+
+STATUS = "/run/shepherdos/wifi-status"
+time.sleep(8)
+try:
+    status = open(STATUS).read().strip()
+except OSError:
+    sys.exit(0)
+
+MESSAGES = {
+    "needs-approval": (
+        "Restart to turn on Wi-Fi",
+        "ShepherdOS found this computer's Broadcom Wi-Fi card and set up its driver. Because Secure Boot is on, "
+        "the computer needs to approve the driver once.\n\n"
+        "1. Click Restart now and watch the screen.\n"
+        "2. A blue screen says \"Press any key to perform MOK management\". It only waits 10 seconds, "
+        "so press the space bar right away.\n"
+        "3. Choose Enroll MOK, then Continue, then Yes.\n"
+        "4. Type the password  shepherd  and press Enter, then choose Reboot.\n\n"
+        "If you miss the blue screen, it comes back at the next restart.",
+        True),
+    "secureboot-live": (
+        "Wi-Fi turns on after you install ShepherdOS",
+        "This computer's Broadcom Wi-Fi card needs a driver that Secure Boot blocks while ShepherdOS runs from the USB stick.\n\n"
+        "You can install ShepherdOS without internet. Wi-Fi turns on after installing, with one restart to approve it.\n\n"
+        "To use Wi-Fi from the USB stick now instead, turn off Secure Boot in the computer's startup settings.",
+        False),
+    "no-driver": (
+        "Connect to the internet to finish setting up Wi-Fi",
+        "This computer's Broadcom Wi-Fi card needs a driver for the newest ShepherdOS system update. "
+        "Connect a network cable or your phone (USB tethering) once, and ShepherdOS downloads it automatically.",
+        False),
+}
+if status not in MESSAGES:
+    sys.exit(0)
+seen = os.path.expanduser("~/.cache/shepherdos/wifi-notice-" + status)
+if status != "needs-approval" and os.path.exists(seen):
+    sys.exit(0)
+os.makedirs(os.path.dirname(seen), exist_ok=True)
+open(seen, "w").close()
+
+from PyQt6.QtWidgets import QApplication, QMessageBox
+app = QApplication(sys.argv)
+title, text, restart = MESSAGES[status]
+box = QMessageBox()
+box.setWindowTitle("Wi-Fi")
+box.setIcon(QMessageBox.Icon.Information)
+box.setText(title)
+box.setInformativeText(text)
+if restart:
+    r = box.addButton("Restart now", QMessageBox.ButtonRole.AcceptRole)
+    box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+else:
+    r = None
+    box.addButton("OK", QMessageBox.ButtonRole.AcceptRole)
+box.exec()
+if r is not None and box.clickedButton() is r:
+    subprocess.Popen(["systemctl", "reboot"])

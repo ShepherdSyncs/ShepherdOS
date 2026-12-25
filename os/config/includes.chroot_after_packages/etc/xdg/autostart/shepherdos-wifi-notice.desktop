@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdOS Wi-Fi setup messages
+Exec=/usr/libexec/shepherdos/wifi-notice
+NoDisplay=true
+X-XFCE-Autostart-Override=true
