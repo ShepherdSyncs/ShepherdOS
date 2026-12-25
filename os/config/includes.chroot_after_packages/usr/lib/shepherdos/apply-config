@@ -78,6 +78,15 @@ if [ -d /run/systemd/system ] && [ "${SHEPHERDOS_IN_BUILD:-0}" != 1 ]; then
   esac
 fi
 
+# --- Clock: sync over the internet. Computers that ran Windows keep local time
+#     in the hardware clock; once synced, Linux stores UTC there from then on ---
+timedatectl set-ntp true >/dev/null 2>&1 || systemctl enable systemd-timesyncd.service >/dev/null 2>&1 || true
+
+# --- Driver sources added by older versions duplicate Debian's list; keep one ---
+if grep -qsE "^deb .* non-free( |$)" /etc/apt/sources.list || grep -rqsE "^Components:.* non-free( |$)" /etc/apt/sources.list.d/debian.sources; then
+  rm -f /etc/apt/sources.list.d/shepherdos-drivers.sources
+fi
+
 # --- Chromium is the default browser ---
 update-alternatives --set x-www-browser /usr/bin/chromium >/dev/null 2>&1 || true
 update-alternatives --set gnome-www-browser /usr/bin/chromium >/dev/null 2>&1 || true

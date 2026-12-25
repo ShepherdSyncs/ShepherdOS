@@ -4,3 +4,5 @@ Types: deb
 URIs: https://shepherdos.shepherdsyncs.com/
 Suites: updates/
 Signed-By: /usr/share/keyrings/shepherdos-updates.gpg
+# Accept updates even if this computer's clock is a few hours off
+Check-Date: no

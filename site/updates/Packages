@@ -38,3 +38,23 @@ Description: ShepherdOS 0.5.5 (Numbers) desktop
  ShepherdOS apps (ShepherdPresents, ShepherdStream, ShepherdSyncs, Drivers,
  Updates), themes, settings and system setup.
 
+Package: shepherdos-desktop
+Architecture: amd64
+Version: 0.5.6
+Priority: optional
+Section: misc
+Maintainer: ShepherdSyncs <updates@shepherdsyncs.com>
+Installed-Size: 31812
+Depends: python3, python3-pyqt6, libnotify-bin, policykit-1 | pkexec, apt
+Recommends: sudo, xorg, xfce4, xfce4-whiskermenu-plugin, xfce4-pulseaudio-plugin, xfce4-power-manager, xfce4-notifyd, xfce4-screenshooter, xfce4-taskmanager, xfce4-terminal, plank, thunar-archive-plugin, thunar-volman, gvfs-backends, file-roller, ristretto, mousepad, catfish, menulibre, mugshot, lightdm, slick-greeter, orchis-gtk-theme, papirus-icon-theme, fonts-inter, fonts-noto-color-emoji, fonts-dejavu, fonts-liberation2, network-manager-gnome, blueman, pipewire-audio, pavucontrol, cups, system-config-printer, firmware-linux-free, firmware-linux-nonfree, firmware-misc-nonfree, firmware-iwlwifi, firmware-realtek, firmware-atheros, intel-microcode, amd64-microcode, spice-vdagent, open-vm-tools-desktop, qemu-guest-agent, chromium, libreoffice-writer, libreoffice-calc, libreoffice-impress, libreoffice-gtk3, vlc, gnome-software, gnome-disk-utility, gparted, htop, curl, plymouth, plymouth-themes, python3-pyqt6, python3-pyqt6.qtmultimedia, firmware-amd-graphics, firmware-brcm80211, firmware-intel-sound, firmware-sof-signed, firmware-mediatek, firmware-libertas, firmware-ti-connectivity, firmware-bnx2, firmware-bnx2x, firmware-intel-graphics, dconf-cli, python3-pyqt6.qtwebengine, libnotify-bin, isenkram-cli, nvidia-detect, pciutils, usbutils, wireless-regdb, wpasupplicant, iw, rfkill, mate-polkit, ffmpeg, python3-aiohttp, python3-qrcode, fonts-montserrat, usbmuxd, libimobiledevice-utils, openssl, systemd-timesyncd
+Filename: updates/shepherdos-desktop_0.5.6_amd64.deb
+Size: 7192616
+MD5sum: ffe9124e49d4378670106abc41a5ba56
+SHA1: 7a2d9cc0d852e98b870d640c7f1f01a61d08a8ae
+SHA256: bb4606a500e9486205edb36df293c28290deabc91dd63726569283f9aae8d03f
+SHA512: 9009f592d9d497558d8d147c24d366f9460fb21c6c94eb39408c958128440aeea026d742764acf495d7d63841c1149eec56446858cf12cb71651ec64c6b25385
+Homepage: https://shepherdos.shepherdsyncs.com
+Description: ShepherdOS 0.5.6 (Numbers) desktop
+ ShepherdOS apps (ShepherdPresents, ShepherdStream, ShepherdSyncs, Drivers,
+ Updates), themes, settings and system setup.
+

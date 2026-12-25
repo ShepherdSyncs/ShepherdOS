@@ -114,3 +114,6 @@ efibootmgr
 usbmuxd
 libimobiledevice-utils
 openssl
+
+# Keep the clock right (wrong clocks break updates and secure websites)
+systemd-timesyncd

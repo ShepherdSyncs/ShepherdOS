@@ -177,7 +177,13 @@ class Updates(QWidget):
             self.action.setText("Install updates")
         elif not s.get("online", True):
             self.title.setText("Couldn't check for updates")
-            self.detail.setText("Connect to the internet (click the network icon in the top bar), then click Check now.")
+            err = s.get("error", "")
+            if "not valid yet" in err or "is in the future" in err:
+                self.detail.setText("This computer's clock is wrong, so update lists look like they're from the future. "
+                                    "Connect to the internet and wait a minute for the clock to correct itself, then click Check now.")
+            else:
+                self.detail.setText("Connect to the internet (click the network icon in the top bar), then click Check now."
+                                    + (f"\n\nDetails: {err}" if err else ""))
             self.action.hide()
         elif s.get("restart_needed"):
             self.restart = True
@@ -301,7 +307,9 @@ class Updates(QWidget):
                 self.mode = "idle"
                 self.render()
                 self.title.setText("Some updates didn't install")
-                self.detail.setText("Check the internet connection and try again. Click Show details to see what happened.")
+                last = [l for l in self.log.toPlainText().splitlines() if l.startswith(("E:", "W:", "dpkg:"))]
+                self.detail.setText("Click Try again. If it keeps failing, click Show details to see what happened."
+                                    + (f"\n\n{last[-1][:300]}" if last else ""))
                 self.action.setText("Try again"); self.action.show()
                 return
         else:

@@ -22,7 +22,7 @@
   "redirects": [
     {
       "source": "/offline-update",
-      "destination": "/updates/shepherdos-desktop_0.5.5_amd64.deb",
+      "destination": "/updates/shepherdos-desktop_0.5.6_amd64.deb",
       "permanent": false
     }
   ]

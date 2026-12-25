@@ -86,13 +86,20 @@ def fetch_history():
 def check():
     os.makedirs(STATE_DIR, exist_ok=True)
     r = subprocess.run(["apt-get", "-q", "update"] + APT_OPTS, capture_output=True, text=True, env=ENV)
-    online = r.returncode == 0 and "Err:" not in r.stdout
+    errs = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith(("E:", "Err:")) or "not valid yet" in l]
+    if any("not valid yet" in l for l in errs):
+        # clock is wrong: ask for a time sync, then try once more
+        subprocess.run(["timedatectl", "set-ntp", "true"], capture_output=True)
+        time.sleep(20)
+        r = subprocess.run(["apt-get", "-q", "update"] + APT_OPTS, capture_output=True, text=True, env=ENV)
+        errs = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith(("E:", "Err:")) or "not valid yet" in l]
+    online = r.returncode == 0 and not errs
     pkgs = upgradable()
     sos = next((p for p in pkgs if p["name"] == "shepherdos-desktop"), None)
     state = {
         "checked": int(time.time()),
         "online": online,
-        "error": "" if online else (r.stderr.strip().splitlines() or ["Couldn't reach the update servers"])[-1][:300],
+        "error": "" if online else (errs or r.stderr.strip().splitlines() or ["Couldn't reach the update servers"])[-1][:300],
         "current": installed_version() or os_version(),
         "shepherdos": sos["to"] if sos else None,
         "packages": pkgs,

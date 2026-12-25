@@ -1,5 +1,11 @@
 [
  {
+  "version": "0.5.6",
+  "codename": "Numbers",
+  "date": "December 24, 2026",
+  "notes": "- The clock now sets itself over the internet. Computers that used to run Windows often showed the wrong time, which also stopped updates from installing.\n- Updates install even when the clock is a few hours off.\n- The Updates app now says what went wrong instead of a general message.\n- Removed duplicate download sources that filled the Terminal with warnings."
+ },
+ {
   "version": "0.5.5",
   "codename": "Numbers",
   "date": "December 24, 2026",
