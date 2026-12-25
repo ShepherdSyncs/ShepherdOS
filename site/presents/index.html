@@ -80,14 +80,9 @@ footer{padding:36px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
         <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-Setup.exe" data-asset="ShepherdPresents-Setup.exe">Download</a>
       </div>
       <div class="dl">
-        <h3>Mac with Apple silicon</h3>
-        <p>M1, M2, M3, M4 and newer. In the Apple menu → About This Mac, look for “Chip: Apple”.</p>
-        <a class="btn" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-mac-apple-silicon.dmg" data-asset="ShepherdPresents-mac-apple-silicon.dmg">Download</a>
-      </div>
-      <div class="dl">
-        <h3>Mac with Intel</h3>
-        <p>Macs that say “Processor: Intel” in About This Mac.</p>
-        <a class="btn quiet" href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-mac-intel.dmg" data-asset="ShepherdPresents-mac-intel.dmg">Download</a>
+        <h3>Mac</h3>
+        <p>Runs in Safari, Chrome or Edge. Sign in with your ShepherdSyncs account, then add it to your Dock: in Safari choose File → Add to Dock; in Chrome or Edge click Install in the address bar.</p>
+        <a class="btn" href="https://app.shepherdsyncs.com/presents/run">Open ShepherdPresents</a>
       </div>
       <div class="dl">
         <h3>ShepherdOS</h3>
@@ -96,9 +91,10 @@ footer{padding:36px 0;color:var(--muted);font-size:.9rem;border-top:1px solid va
       </div>
     </div>
     <div class="term">
-      <h3>On a Mac, the quickest way: install from Terminal</h3>
-      <p>Open Terminal (in Applications → Utilities), paste this line and press Return. It picks the right version for your Mac, installs it and opens it, with no security warning to click through.</p>
+      <h3>Want the downloaded Mac app instead?</h3>
+      <p>It works offline and runs video on older Macs a little more smoothly. Open Terminal (in Applications → Utilities), paste this line and press Return. It picks the right version for your Mac, installs it and opens it.</p>
       <div class="cmd"><code id="maccmd">curl -fsSL https://shepherdos.shepherdsyncs.com/presents/install-mac.sh | bash</code><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('maccmd').textContent).then(()=>{this.textContent='Copied'})">Copy</button></div>
+      <p>Or download the disk image: <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-mac-apple-silicon.dmg">Apple silicon (M1 and newer)</a> · <a href="https://github.com/ShepherdSyncs/ShepherdOS/releases/download/presents-1.0.1/ShepherdPresents-mac-intel.dmg">Intel</a>.</p>
     </div>
   </section>
 
