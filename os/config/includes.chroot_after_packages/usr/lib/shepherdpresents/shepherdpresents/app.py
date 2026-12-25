@@ -399,6 +399,8 @@ class Main(QMainWindow):
             m = QMenu(ab)
             who = m.addAction(f"{self.account.user_name} · {self.account.church_name}"); who.setEnabled(False)
             acc = self.account.access
+            if self.account.data.get("admin_session"):
+                t = m.addAction("Global admin training session"); t.setEnabled(False)
             if acc.get("mode") == "trial" and acc.get("trial_ends"):
                 try:
                     ends = dt.datetime.fromisoformat(acc["trial_ends"].replace("Z", "+00:00")).date()

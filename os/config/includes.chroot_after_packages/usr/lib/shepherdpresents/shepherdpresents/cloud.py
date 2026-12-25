@@ -154,7 +154,7 @@ class Account:
         return self.data.get("access") or {}
 
     def apply_profile(self, p):
-        for k in ("user", "church", "access"):
+        for k in ("user", "church", "access", "admin_session"):
             if k in p:
                 self.data[k] = p[k]
         self.data["checked_at"] = time.time()
