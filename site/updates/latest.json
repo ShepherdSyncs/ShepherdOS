@@ -1,6 +1,6 @@
 {
- "version": "0.5.7",
+ "version": "0.5.8",
  "codename": "Numbers",
  "date": "December 25, 2026",
- "notes": "- ShepherdPresents no longer slows down and freezes the computer when a video background plays for a long time.\n- With a projector and confidence monitor connected, ShepherdPresents keeps its own window on your screen, and the arrow keys and space bar keep working while slides are showing.\n- ShepherdPresents fits laptop screens; the service plan buttons are no longer cut off.\n- Bible \"Show now\" puts the verse you looked up on screen (before, it could show the last item in the service).\n- The Drivers & Hardware app now appears in the dock on computers set up before it existed."
+ "notes": "- ShepherdPresents now signs in with your church's ShepherdSyncs account. Each person signs in as themselves, and songs, services and media sync to every computer your team uses, including Windows and Mac. Plan services and edit lyrics on the ShepherdSyncs website and they show up on the sanctuary computer within seconds.\n- ShepherdPresents is included in the Growth plan, or $300/year on any other plan, after a 30-day free trial. Songs and services already on this computer are copied into your church's account the first time you sign in.\n- New Passwords & Sign-in settings: sign in automatically at startup, turn off the lock screen, or stop asking for the admin password for updates and installs. All are off unless you turn them on."
 }
