@@ -1,0 +1,29 @@
+#!/bin/sh
+# Adds dock icons introduced by ShepherdOS updates to docks of people who signed in
+# before those icons existed. Runs once per new icon, at login.
+DIR="$HOME/.config/plank/dock1/launchers"
+KEY=/net/launchpad/plank/docks/dock1/dock-items
+DONE="$HOME/.config/shepherdos/dock-added"
+[ -d "$DIR" ] || exit 0
+mkdir -p "$(dirname "$DONE")"; touch "$DONE"
+
+add_item() {  # add_item <dockitem> <put-before>
+    item=$1; before=$2
+    grep -qx "$item" "$DONE" && return 0
+    [ -f "/etc/skel/.config/plank/dock1/launchers/$item" ] || return 0
+    cp -n "/etc/skel/.config/plank/dock1/launchers/$item" "$DIR/$item"
+    cur=$(dconf read "$KEY")
+    if [ -n "$cur" ] && ! printf '%s' "$cur" | grep -q "'$item'"; then
+        new=$(python3 - "$cur" "$item" "$before" <<'PY'
+import ast, sys
+items = ast.literal_eval(sys.argv[1]); item, before = sys.argv[2], sys.argv[3]
+items.insert(items.index(before) if before in items else len(items), item)
+print(repr(items))
+PY
+)
+        [ -n "$new" ] && dconf write "$KEY" "$new"
+    fi
+    echo "$item" >> "$DONE"
+}
+
+add_item shepherdos-drivers.dockitem xfce-settings-manager.dockitem

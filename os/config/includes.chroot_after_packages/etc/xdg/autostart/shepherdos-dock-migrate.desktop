@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ShepherdOS dock update
+Exec=/usr/libexec/shepherdos/dock-migrate
+NoDisplay=true
+X-XFCE-Autostart-Override=true

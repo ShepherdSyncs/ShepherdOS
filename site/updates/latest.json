@@ -1,6 +1,6 @@
 {
- "version": "0.5.6",
+ "version": "0.5.7",
  "codename": "Numbers",
- "date": "December 24, 2026",
- "notes": "- The clock now sets itself over the internet. Computers that used to run Windows often showed the wrong time, which also stopped updates from installing.\n- Updates install even when the clock is a few hours off.\n- The Updates app now says what went wrong instead of a general message.\n- Removed duplicate download sources that filled the Terminal with warnings."
+ "date": "December 25, 2026",
+ "notes": "- ShepherdPresents no longer slows down and freezes the computer when a video background plays for a long time.\n- With a projector and confidence monitor connected, ShepherdPresents keeps its own window on your screen, and the arrow keys and space bar keep working while slides are showing.\n- ShepherdPresents fits laptop screens; the service plan buttons are no longer cut off.\n- Bible \"Show now\" puts the verse you looked up on screen (before, it could show the last item in the service).\n- The Drivers & Hardware app now appears in the dock on computers set up before it existed."
 }

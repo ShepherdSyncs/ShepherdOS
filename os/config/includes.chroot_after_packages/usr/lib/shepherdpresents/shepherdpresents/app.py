@@ -389,7 +389,8 @@ class Main(QMainWindow):
         self.song_list = QListWidget(); self.song_list.itemDoubleClicked.connect(lambda *_: self.add_song())
         songs_tab = panel("Songs", self.song_search, self.song_list,
                           row(button("Add to service", self.add_song, True), button("New", self.new_song),
-                              button("Edit", self.edit_song), button("Import…", self.import_song,
+                              button("Edit", self.edit_song)),
+                          row(button("Import…", self.import_song,
                               tip="Import a lyrics .txt file, including SongSelect downloads"), button("Delete", self.delete_song)))
         self.lib.addTab(songs_tab, "Songs")
         # bible
@@ -441,11 +442,11 @@ class Main(QMainWindow):
         center = QWidget(); cl = QVBoxLayout(center); cl.setContentsMargins(10, 10, 10, 10)
         cl.addWidget(self.slide_title); cl.addWidget(self.slide_grid, 1)
         hint = QLabel("Click a slide to show it. Space or → next, ← previous, B black, C clear, L logo.")
-        hint.setObjectName("hint"); cl.addWidget(hint)
+        hint.setObjectName("hint"); hint.setWordWrap(True); cl.addWidget(hint)
 
         # monitors (right)
-        self.live_view = SlideView(self.ctx, self.video, fade_ms=200); self.live_view.setMinimumSize(400, 225)
-        self.next_view = SlideView(self.ctx, None, fade_ms=0); self.next_view.setMinimumSize(280, 158)
+        self.live_view = SlideView(self.ctx, self.video, fade_ms=200); self.live_view.setMinimumSize(320, 180)
+        self.next_view = SlideView(self.ctx, None, fade_ms=0); self.next_view.setMinimumSize(240, 135)
         for v in (self.live_view, self.next_view):
             v.keep_ratio = True; v.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.live_label = QLabel("Nothing on screen yet"); self.live_label.setObjectName("hint")
@@ -468,7 +469,10 @@ class Main(QMainWindow):
         split = QSplitter(Qt.Orientation.Horizontal)
         for w in (self.lib, svc, center, right):
             split.addWidget(w)
-        split.setSizes([360, 300, 560, 480])
+        for w in (self.lib, svc, center, right):
+            w.setMinimumWidth(220)
+        svc.setMinimumWidth(255)
+        split.setSizes([300, 265, 345, 350])
         split.setChildrenCollapsible(False)
         self.setCentralWidget(split)
         self.setStatusBar(QStatusBar())
@@ -556,8 +560,7 @@ class Main(QMainWindow):
     def show_scripture_now(self):
         it = self._scripture_item()
         if it:
-            self._add_item(it)
-            self.go_live(len(self.service.items) - 1, 0)
+            self.go_live(self._add_item(it), 0)
 
     # ---------- library: media
     def _fill_media(self):
@@ -609,6 +612,7 @@ class Main(QMainWindow):
         if self.live["item"] is not None and self.live["item"] >= pos:
             self.live["item"] += 1
         self._changed(); self.svc_list.setCurrentRow(pos)
+        return pos
 
     def add_announcements(self):
         item = ServiceItem("announcements", name="Announcements", slides=[], seconds=self.ctx.settings["announcement_seconds"],
@@ -788,12 +792,49 @@ class Main(QMainWindow):
     def clear_stage(self):
         self.stage_msg.clear(); self.send_stage()
 
+    def _fit_to(self, home, fill, tries=4):
+        """Keep this window inside `home`. With fill, make it cover the screen's free area."""
+        a = home.availableGeometry()
+        f = self.frameGeometry()
+        if a.contains(f) and (not fill or f.width() >= a.width() - 8):
+            return
+        if self.isMaximized():
+            self.showNormal()
+            if tries > 0:
+                QTimer.singleShot(300, lambda: self._fit_to(home, fill, tries - 1))
+            return
+        fw = max(0, f.width() - self.geometry().width())
+        fh = max(0, f.height() - self.geometry().height()) or 32
+        top = max(f.top(), a.top()) if a.contains(f.topLeft()) else a.top()
+        if fill:
+            self.setGeometry(a.left() + fw // 2, top + fh - fw // 2, a.width() - fw, a.bottom() + 1 - top - fh)
+        else:
+            self.setGeometry(a.adjusted(40, 40 + fh, -40, -40))
+        if tries > 0:
+            QTimer.singleShot(400, lambda: self._fit_to(home, fill, tries - 1))
+
     def toggle_output(self, on):
         if not on:
             self.output.hide(); self.confidence.hide(); return
         n = len(QGuiApplication.screens())
         a, c = auto_screens(self.ctx.settings)
         notes = []
+        # keep this window on a screen that isn't showing the audience or stage view
+        used = {i for i in (a, c) if i is not None and i >= 0}
+        free = [i for i in range(n) if i not in used] or [0]
+        mine = QGuiApplication.screens().index(self.screen()) if self.screen() in QGuiApplication.screens() else 0
+        spills = not QGuiApplication.screens()[mine].availableGeometry().contains(self.frameGeometry())
+        if mine in used or spills:
+            home = QGuiApplication.screens()[free[0] if mine in used else mine]
+            was_max = self.isMaximized()
+            self.showNormal()
+            g = home.availableGeometry()
+            self.setGeometry(g.adjusted(40, 40, -40, -40))
+            if was_max:
+                self.showMaximized()
+            # the window manager may maximize across every monitor or push the window under a panel;
+            # check where it really landed and fit it inside the free screen
+            QTimer.singleShot(350, lambda: self._fit_to(home, was_max))
         if place_on_screen(self.output, a, (960, 540)):
             notes.append(f"Audience on screen {a + 1}")
         else:
@@ -902,10 +943,22 @@ class Main(QMainWindow):
 
 def main():
     os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
+    # ShepherdPresents draws everything itself and never needs OpenGL. With OpenGL on,
+    # Qt converts each video-background frame through the graphics driver, and on
+    # some systems that leaks memory until the computer freezes (several GB within
+    # minutes). Converting on the processor is steady and fast enough for 1080p loops.
+    os.environ.setdefault("QT_XCB_GL_INTEGRATION", "none")
     app = QApplication(sys.argv)
     app.setApplicationName(APP); app.setDesktopFileName("shepherdpresents")
     app.setWindowIcon(QIcon.fromTheme("shepherdpresents"))
     app.setStyleSheet(STYLE)
     f = QFont("Inter"); f.setPointSize(10); app.setFont(f)
-    w = Main(); app.installEventFilter(w); w.show()
+    w = Main(); app.installEventFilter(w)
+    g = app.primaryScreen().availableGeometry()
+    if g.width() < 1640 or g.height() < 1000:
+        w.showMaximized()          # laptop screens (1366×768, 1280×800, ...)
+        # with several monitors some window managers maximize across all of them
+        QTimer.singleShot(600, lambda: w._fit_to(app.primaryScreen(), True))
+    else:
+        w.show()
     sys.exit(app.exec())

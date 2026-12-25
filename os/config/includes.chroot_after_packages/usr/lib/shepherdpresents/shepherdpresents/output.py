@@ -133,12 +133,20 @@ def place_on_screen(win, idx, fallback_size):
     win.hide()
     if 0 <= idx < len(screens) and idx != 0:
         scr = screens[idx]
-        win.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+        # Cover exactly that screen ourselves instead of asking the window manager for
+        # "full screen": some setups stretch a full-screen window across every monitor,
+        # and a full-screen window takes the keyboard away from the operator.
+        win.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint
+                           | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.X11BypassWindowManagerHint
+                           | Qt.WindowType.WindowDoesNotAcceptFocus)
+        win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         win.setScreen(scr)
         win.setGeometry(scr.geometry())
-        win.showFullScreen()
+        win.show()
+        win.setGeometry(scr.geometry())
         return True
     win.setWindowFlags(Qt.WindowType.Window)
+    win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
     win.resize(*fallback_size)
     win.show()
     return False
